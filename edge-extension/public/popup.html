@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PT · 求职跟随</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <main>
+      <p id="status" class="notice" role="status" aria-live="polite">等待当前岗位…</p>
+      <div id="save-notice" class="notice" hidden>
+        <p id="save-status"></p>
+        <button id="retry" class="quiet">重试保存</button>
+      </div>
+      <section id="delivery" class="delivery" aria-label="发送进度" hidden>
+        <div class="delivery-header">
+          <h2 id="delivery-heading"></h2>
+          <button id="view-conversation" class="quiet" hidden>查看会话 ↗</button>
+        </div>
+        <p id="delivery-target" class="muted"></p>
+        <p id="delivery-message" role="status" aria-live="polite"></p>
+        <p id="delivery-link-status" class="local-feedback" role="status" hidden></p>
+        <details>
+          <summary>发送内容</summary>
+          <p id="delivery-text"></p>
+        </details>
+      </section>
+      <article id="result" hidden>
+        <section class="identity" aria-label="当前岗位">
+          <h1 id="title"></h1>
+          <p class="identity-line"><span id="company"></span><span id="contact"></span></p>
+          <div class="metadata">
+            <span id="city"></span>
+            <input
+              id="salary-input"
+              type="text"
+              maxlength="250"
+              placeholder="补充薪资，如 15-20*14"
+              aria-label="薪资，编辑后自动保存"
+              aria-describedby="salary-help"
+            />
+          </div>
+          <div class="field-feedback">
+            <span id="salary-help" role="status" aria-live="polite"></span>
+            <button id="salary-retry" class="quiet" hidden>重试保存</button>
+          </div>
+        </section>
+        <section id="history" hidden aria-label="浏览历史">
+          <details id="history-details">
+            <summary><span id="history-label"></span></summary>
+            <div class="history-content">
+              <p id="history-times"></p>
+              <ol id="visits"></ol>
+              <div id="related"></div>
+              <button id="refresh" class="quiet" disabled>刷新历史</button>
+            </div>
+          </details>
+          <div id="related-alerts"></div>
+        </section>
+        <p id="warnings" class="warning" hidden></p>
+        <section class="analysis-workspace" aria-label="岗位分析">
+          <div id="analysis-empty">
+            <p class="eyebrow">尚未分析</p>
+            <h2>这个岗位适合你吗？</h2>
+          </div>
+          <p id="analysis-status" class="local-feedback" role="status" hidden></p>
+          <p id="analysis-feedback" class="local-feedback" role="status" hidden></p>
+          <section id="analysis-result" hidden>
+            <p id="match-level" class="eyebrow"></p>
+            <p id="verdict"></p>
+            <details id="analysis-details">
+              <summary>展开完整分析</summary>
+              <div id="analysis-text" class="markdown-content"></div>
+            </details>
+            <section id="greeting-section" hidden>
+              <div class="row">
+                <h3>给 HR 的招呼语</h3>
+                <button id="copy-greeting" class="quiet" disabled>复制</button>
+              </div>
+              <p id="greeting"></p>
+              <button id="review-greeting" class="primary" disabled>审阅并发送</button>
+              <p id="copy-status" class="local-feedback" role="status" hidden></p>
+            </section>
+          </section>
+          <div class="analysis-actions">
+            <span id="analysis-time" class="muted"></span>
+            <button id="analyze" class="primary" disabled>分析这个岗位</button>
+          </div>
+        </section>
+        <section id="decision" hidden aria-label="我的决定">
+          <div class="decision-actions" role="group" aria-label="岗位状态">
+            <button id="mark-contacted" aria-pressed="false">
+              <span class="selection-check" aria-hidden="true">✓</span>已联系
+            </button>
+            <button id="mark-undecided" aria-pressed="false">
+              <span class="selection-check" aria-hidden="true">✓</span>待决定
+            </button>
+            <button id="mark-skipped" aria-pressed="false">
+              <span class="selection-check" aria-hidden="true">✓</span>已放弃
+            </button>
+          </div>
+          <div class="decision-feedback">
+            <span id="decision-status" role="status" aria-live="polite"></span>
+            <button id="undo-decision" class="quiet" hidden>撤销</button>
+          </div>
+          <section id="notes-area">
+            <textarea
+              id="notes"
+              aria-label="岗位备注，离开输入框自动保存"
+              rows="3"
+              maxlength="30000"
+              placeholder="备注（可选）"
+            ></textarea>
+            <div class="field-feedback">
+              <span id="notes-status" role="status" aria-live="polite"></span>
+              <button id="notes-retry" class="quiet" hidden>重试保存</button>
+            </div>
+          </section>
+        </section>
+      </article>
+    </main>
+    <footer class="utility-bar">
+      <button id="tools" aria-haspopup="dialog" aria-controls="tools-dialog">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          aria-hidden="true"
+        >
+          <path d="M4 7h6m4 0h6M4 17h10m4 0h2" />
+          <circle cx="12" cy="7" r="2" />
+          <circle cx="16" cy="17" r="2" />
+        </svg>
+        <span>工具与设置</span>
+        <span class="utility-chevron" aria-hidden="true">⌃</span>
+      </button>
+    </footer>
+    <dialog id="send-dialog" aria-labelledby="send-title">
+      <header class="dialog-header">
+        <h2 id="send-title">发送招呼语</h2>
+        <button id="close-send" class="icon-button" aria-label="取消发送">×</button>
+      </header>
+      <form id="send-form" class="dialog-content">
+        <h3 id="send-job"></h3>
+        <p id="send-recipient"></p>
+        <label for="send-text">招呼语</label>
+        <textarea id="send-text" rows="6" maxlength="3000" required></textarea>
+        <p id="send-error" class="local-feedback" role="status" hidden></p>
+        <div class="send-actions">
+          <button id="cancel-send" type="button">取消</button>
+          <button id="confirm-send" class="primary" type="submit">确认发送</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="tools-dialog" aria-labelledby="tools-title">
+      <header class="dialog-header">
+        <h2 id="tools-title">工具与设置</h2>
+        <button id="close-tools" class="icon-button" aria-label="关闭工具与设置">×</button>
+      </header>
+      <div class="dialog-content">
+        <p id="feedback" class="local-feedback" role="status" aria-live="polite" hidden></p>
+        <div class="tool-actions">
+          <button id="follow" class="quiet" disabled>暂停跟随</button>
+          <a id="pt-job" class="tool-button" target="_blank" rel="noreferrer" hidden>查看岗位 ↗</a>
+          <button id="open-pt" class="quiet" disabled>打开 PT</button>
+        </div>
+        <p class="shortcut-row"><span>开关侧栏 · 默认快捷键</span><kbd>Alt + Shift + J</kbd></p>
+        <details id="source-details">
+          <summary>岗位原文与采集信息</summary>
+          <p id="requirements"></p>
+          <a id="job-link" target="_blank" rel="noreferrer" hidden>在 BOSS 打开原文 ↗</a>
+          <div id="jd"></div>
+          <footer class="row">
+            <span id="timestamp"></span><button id="copy" class="quiet">复制岗位</button>
+          </footer>
+        </details>
+        <details id="connection">
+          <summary>连接与设置</summary>
+          <label for="pt-url">PT 地址</label>
+          <div class="connection-row">
+            <input id="pt-url" type="url" value="http://127.0.0.1:18080" />
+            <button id="connect" disabled>连接</button>
+          </div>
+          <p id="connection-status" class="local-feedback" role="status"></p>
+        </details>
+        <details id="diagnostics">
+          <summary>读取故障诊断</summary>
+          <button id="export-diagnostics" disabled>导出读取诊断</button>
+          <button id="export-chat-diagnostics" disabled>导出会话结构</button>
+          <p id="diagnostic-status" class="local-feedback" role="status"></p>
+        </details>
+      </div>
+    </dialog>
+  </body>
+</html>

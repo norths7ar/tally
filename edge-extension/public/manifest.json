@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "PT · 求职跟随",
+  "description": "跟随 BOSS 岗位、记录历史、手动分析，审阅确认后发送招呼语。",
+  "version": "0.7.3",
+  "permissions": ["scripting", "sidePanel", "storage", "clipboardWrite", "alarms"],
+  "host_permissions": [
+    "https://www.zhipin.com/*",
+    "https://zhipin.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.zhipin.com/web/geek/jobs*",
+        "https://www.zhipin.com/job_detail/*",
+        "https://zhipin.com/web/geek/jobs*",
+        "https://zhipin.com/job_detail/*"
+      ],
+      "js": ["content-loader.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "side_panel": { "default_path": "popup.html" },
+  "action": { "default_title": "显示 / 隐藏求职侧栏" },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+J" }
+    }
+  }
+}
