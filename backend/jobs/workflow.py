@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.jobs import matching, store
 from backend.jobs.models import Encounter, JobDetail, JobFields, MatchLevel, Profile
-from backend.jobs.prompts import QUESTION_SYSTEM_PROMPT
+from backend.jobs.prompts import GREETING_GUIDANCE, QUESTION_SYSTEM_PROMPT
 from backend.llm import LLMClient, LLMConfig, LLMError
 from backend.settings.store import ExtractionSnapshot, load_extraction_snapshot
 
@@ -125,7 +125,7 @@ def analyze(claim: store.Claim) -> None:
             return
         invitation = (
             "若岗位匹配且值得联系，根据平台生成一条自然、简洁且可直接复制的开场招呼语；"
-            "若不匹配或建议跳过，greeting 返回 null。"
+            "若不匹配或建议跳过，greeting 返回 null。" + GREETING_GUIDANCE
             if inputs.greeting_enabled
             else "本次不生成招呼语，greeting 返回 null。"
         )
@@ -141,7 +141,7 @@ def analyze(claim: store.Claim) -> None:
             greeting_instruction=invitation,
         )
         with LLMClient(config, snapshot.api_key) as client:
-            result = _Evaluation.model_validate(client.invoke(_SYSTEM, prompt))
+            result = _Evaluation.model_validate(client.invoke(_SYSTEM + invitation, prompt))
     except LLMError as exc:
         store.finish_operation(claim, error=str(exc))
         return
@@ -170,7 +170,9 @@ def answer(claim: store.Claim) -> None:
             raise store.Conflict("这个追问已由其他请求处理，请刷新岗位")
         context = {
             "profile": _profile_data(inputs.profile),
-            "job": inputs.job.model_dump(mode="json", exclude={"messages", "unfinished_questions"}),
+            "job": inputs.job.model_dump(
+                mode="json", exclude={"status", "messages", "unfinished_questions"}
+            ),
         }
         messages = [
             {"role": "system", "content": QUESTION_SYSTEM_PROMPT},
