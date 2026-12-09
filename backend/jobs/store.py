@@ -335,7 +335,7 @@ def _job_detail(conn: Connection, job_id: int) -> JobDetail:
     analyses = []
     messages = []
     for record in conn.execute(
-        """SELECT id, kind, question, result_json, created_at, completed_at
+        """SELECT id, kind, request_key, question, result_json, created_at, completed_at
            FROM operations
            WHERE job_id = ? AND status = 'complete'
            ORDER BY completed_at, id""",
@@ -349,12 +349,14 @@ def _job_detail(conn: Connection, job_id: int) -> JobDetail:
                 (
                     Message(
                         id=record["id"] * 2,
+                        request_id=record["request_key"],
                         role="user",
                         content=record["question"],
                         created_at=record["created_at"],
                     ),
                     Message(
                         id=record["id"] * 2 + 1,
+                        request_id=record["request_key"],
                         role="assistant",
                         content=result,
                         created_at=record["completed_at"],

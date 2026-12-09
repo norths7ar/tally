@@ -1891,6 +1891,11 @@ export interface components {
             /** Id */
             id: number;
             /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
              * Role
              * @enum {string}
              */
@@ -2110,6 +2115,43 @@ export interface components {
             job_extractor: components["schemas"]["PromptValue"];
             job_matcher: components["schemas"]["PromptValue"];
         };
+        /** QuestionAccepted */
+        QuestionAccepted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "accepted";
+        };
+        /** QuestionCompleted */
+        QuestionCompleted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "completed";
+            job: components["schemas"]["JobDetail"];
+        };
+        /** QuestionDelta */
+        QuestionDelta: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "reasoning" | "text";
+            /** Text */
+            text: string;
+        };
+        /** QuestionError */
+        QuestionError: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "error";
+            /** Message */
+            message: string;
+        };
         /** QuestionRequest */
         QuestionRequest: {
             /**
@@ -2120,6 +2162,11 @@ export interface components {
             /** Question */
             question: string;
         };
+        /**
+         * QuestionStreamEvent
+         * @description JSON data in each named SSE event of a question response.
+         */
+        QuestionStreamEvent: components["schemas"]["QuestionAccepted"] | components["schemas"]["QuestionDelta"] | components["schemas"]["QuestionCompleted"] | components["schemas"]["QuestionError"];
         /** RecordSettings */
         RecordSettings: {
             /** Categories */
@@ -4501,13 +4548,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description 追问 SSE 事件流 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobDetail"];
+                    "text/event-stream": components["schemas"]["QuestionStreamEvent"];
                 };
             };
             /** @description Validation Error */

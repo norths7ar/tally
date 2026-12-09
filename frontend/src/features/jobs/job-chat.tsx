@@ -1,41 +1,116 @@
-import { Button, Flex, Text, TextArea } from "@radix-ui/themes";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button, Flex, Spinner, Text, TextArea } from "@radix-ui/themes";
+import { useQueryClient } from "@tanstack/react-query";
 import { Send } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ApiError } from "@/api/client";
 import { jobsApi, type JobDetail } from "@/api/jobs";
 import { JobError, JobField } from "./job-fields";
 import { JobMarkdown } from "./job-markdown";
 import { formatJobTime } from "./job-options";
 
 type Question = Parameters<typeof jobsApi.ask>[1];
-type Attempt = { request: Question; fromDraft: boolean };
+type Attempt = {
+  request: Question;
+  phase: "sending" | "thinking" | "generating" | "failed" | "completed";
+  accepted: boolean;
+  text: string;
+  reasoning: string;
+  error: Error | null;
+};
+type Props = { job: JobDetail; onUpdate: (value: JobDetail) => void };
 
-export function JobChat({
-  job,
-  onUpdate,
-}: {
-  job: JobDetail;
-  onUpdate: (value: JobDetail) => void;
-}) {
+export function JobChat(props: Props) {
+  return <JobConversation key={props.job.id} {...props} />;
+}
+
+function JobConversation({ job, onUpdate }: Props) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
-  const [submitted, setSubmitted] = useState<Question | null>(null);
-  const ask = useMutation({
-    mutationFn: ({ request }: Attempt) => jobsApi.ask(job.id, request),
-    onSuccess: (value, { fromDraft }) => {
-      onUpdate(value);
-      if (fromDraft) {
-        setDraft("");
-        setSubmitted(null);
-      }
-    },
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: ["jobs", "detail", job.id] });
-    },
-  });
-  const unfinished = job.unfinished_questions.filter(
-    (item) => item.request_id !== submitted?.request_id,
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  const completed = Boolean(
+    attempt?.phase === "completed" ||
+    (attempt &&
+      job.messages.some(
+        (message) =>
+          message.role === "assistant" && message.request_id === attempt.request.request_id,
+      )),
   );
+  const accepted = Boolean(
+    completed ||
+    attempt?.accepted ||
+    job.unfinished_questions.some((item) => item.request_id === attempt?.request.request_id),
+  );
+  const busy = attempt !== null && !completed && attempt.phase !== "failed";
+  const unfinished = job.unfinished_questions.filter(
+    (item) => item.request_id !== attempt?.request.request_id,
+  );
+
+  async function send(request: Question, alreadyAccepted = false) {
+    if (controller.current) return;
+    const active = new AbortController();
+    controller.current = active;
+    setDraft("");
+    setAttempt({
+      request,
+      phase: "sending",
+      accepted: alreadyAccepted,
+      text: "",
+      reasoning: "",
+      error: null,
+    });
+    try {
+      await jobsApi.ask(
+        job.id,
+        request,
+        (event) => {
+          if (active.signal.aborted) return;
+          if (event.type === "completed") {
+            onUpdate(event.job);
+            setAttempt((value) => value && { ...value, phase: "completed" });
+            return;
+          }
+          setAttempt((value) => {
+            if (!value) return value;
+            switch (event.type) {
+              case "accepted":
+                return { ...value, accepted: true, phase: "thinking" };
+              case "reasoning":
+                return { ...value, reasoning: value.reasoning + event.text };
+              case "text":
+                return { ...value, phase: "generating", text: value.text + event.text };
+              default:
+                return value;
+            }
+          });
+        },
+        active.signal,
+      );
+    } catch (error) {
+      if (active.signal.aborted) return;
+      const failure = error instanceof Error ? error : new Error("回复未完成，请重试");
+      setAttempt((value) => value && { ...value, phase: "failed", error: failure });
+      // A lost acknowledgement does not prove that the server did not receive the question.
+      void queryClient.invalidateQueries({ queryKey: ["jobs", "detail", job.id] });
+    } finally {
+      if (controller.current === active) controller.current = null;
+    }
+  }
+
+  const failed = !completed && attempt?.phase === "failed";
+  const status =
+    attempt?.phase === "sending"
+      ? "发送中…"
+      : failed
+        ? accepted
+          ? "已发出 · 回复未完成"
+          : attempt.error instanceof ApiError
+            ? "未发出"
+            : "未确认送达"
+        : attempt?.phase === "generating"
+          ? "正在回复…"
+          : "已发出 · AI 思考中…";
 
   return (
     <div className="jobs-fields">
@@ -59,41 +134,103 @@ export function JobChat({
             </li>
           ))}
         </ol>
-      ) : !unfinished.length ? (
+      ) : !unfinished.length && !attempt ? (
         <Text as="p" size="2" color="gray">
           还没有追问。
         </Text>
       ) : null}
-      {unfinished.map(({ request_id, question, status, error }) => (
+      {unfinished.map(({ request_id, question, status: savedStatus, error }) => (
         <div className="jobs-chat-message jobs-chat-user jobs-fields" key={request_id}>
           <Text size="2" weight="medium">
-            {status === "pending" ? "尚未收到回复" : "发送未完成"}
+            我 · 已发出
           </Text>
           <div className="jobs-prose">{question}</div>
-          <JobError
-            error={ask.variables?.request.request_id === request_id ? (ask.error ?? error) : error}
-          />
+          <Text size="2" color="gray">
+            {savedStatus === "pending" ? "AI 正在处理，等待回复…" : "回复未完成"}
+          </Text>
+          <JobError error={error} />
           <Flex justify="end">
             <Button
               size="2"
               variant="soft"
-              disabled={ask.isPending}
-              loading={ask.isPending && ask.variables.request.request_id === request_id}
-              onClick={() => ask.mutate({ request: { request_id, question }, fromDraft: false })}
+              disabled={busy || savedStatus === "pending"}
+              onClick={() => void send({ request_id, question }, true)}
             >
-              重试发送
+              重试回复
             </Button>
           </Flex>
         </div>
       ))}
+      {attempt && !completed && (
+        <>
+          <div className="jobs-chat-message jobs-chat-user jobs-fields">
+            <Flex gap="2" align="center">
+              <Text size="2" weight="medium">
+                我
+              </Text>
+              <Text size="1" color="gray">
+                {accepted ? "已发出" : status}
+              </Text>
+            </Flex>
+            <div className="jobs-prose">{attempt.request.question}</div>
+          </div>
+          <div className="jobs-chat-message jobs-chat-assistant jobs-fields">
+            <Flex gap="2" align="center" role="status">
+              {busy && <Spinner size="1" />}
+              <Text size="2" color="gray">
+                {status}
+              </Text>
+            </Flex>
+            {attempt.reasoning && <Reasoning text={attempt.reasoning} />}
+            {attempt.text && <JobMarkdown text={attempt.text} />}
+            {failed && (
+              <>
+                <JobError error={attempt.error} />
+                {attempt.text && (
+                  <Text size="1" color="gray">
+                    以上为未完成回复，尚未保存。
+                  </Text>
+                )}
+                <Flex gap="2" justify="end">
+                  {!accepted && (
+                    <Button
+                      size="2"
+                      variant="soft"
+                      onClick={() => {
+                        setDraft(attempt.request.question);
+                        setAttempt(null);
+                      }}
+                    >
+                      编辑问题
+                    </Button>
+                  )}
+                  <Button
+                    size="2"
+                    variant="soft"
+                    onClick={() => void send(attempt.request, accepted)}
+                  >
+                    {accepted ? "重试回复" : "重试发送"}
+                  </Button>
+                </Flex>
+              </>
+            )}
+          </div>
+        </>
+      )}
+      {attempt && completed && (
+        <div className="jobs-fields">
+          <Text size="1" color="gray" role="status">
+            回复完成
+          </Text>
+          {attempt.reasoning && <Reasoning text={attempt.reasoning} />}
+        </div>
+      )}
       <form
         className="jobs-fields"
         onSubmit={(event) => {
           event.preventDefault();
-          if (ask.isPending || !draft.trim()) return;
-          const question = submitted ?? { request_id: crypto.randomUUID(), question: draft.trim() };
-          setSubmitted(question);
-          ask.mutate({ request: question, fromDraft: true });
+          if (busy || !draft.trim()) return;
+          void send({ request_id: crypto.randomUUID(), question: draft.trim() });
         }}
       >
         <JobField label="关于这个岗位的问题">
@@ -102,38 +239,25 @@ export function JobChat({
             maxLength={10000}
             placeholder="例如：对方若问到相关短板怎么回应？或帮忙核对某条任职要求"
             value={draft}
-            disabled={submitted !== null}
+            disabled={busy}
             onChange={(event) => setDraft(event.target.value)}
           />
         </JobField>
-        {ask.variables?.fromDraft && <JobError error={ask.error} />}
-        <Flex gap="2" justify="end" wrap="wrap">
-          {submitted && !ask.isPending && (
-            <Button
-              type="button"
-              variant="soft"
-              onClick={() => {
-                setSubmitted(null);
-                ask.reset();
-              }}
-            >
-              编辑问题
-            </Button>
-          )}
-          <Button
-            type="submit"
-            loading={ask.isPending && ask.variables.fromDraft}
-            disabled={ask.isPending || !draft.trim()}
-          >
-            <Send size={14} />{" "}
-            {ask.isPending && ask.variables.fromDraft
-              ? "等待回复…"
-              : submitted
-                ? "重试发送"
-                : "发送"}
+        <Flex justify="end">
+          <Button type="submit" disabled={busy || !draft.trim()}>
+            <Send size={14} /> 发送
           </Button>
         </Flex>
       </form>
     </div>
+  );
+}
+
+function Reasoning({ text }: { text: string }) {
+  return (
+    <details className="jobs-chat-reasoning">
+      <summary>思考过程</summary>
+      <div className="jobs-prose">{text}</div>
+    </details>
   );
 }

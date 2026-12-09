@@ -34,7 +34,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function requestResponse(path: string, init?: RequestInit): Promise<Response> {
   const { headers, ...options } = init ?? {};
   const response = await fetch(path, {
     credentials: "include",
@@ -54,6 +54,11 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
           : `请求失败 (${response.status})`,
     );
   }
+  return response;
+}
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await requestResponse(path, init);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }

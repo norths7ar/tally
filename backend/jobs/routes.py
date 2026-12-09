@@ -1,11 +1,13 @@
 """Authenticated job search API."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import aclosing, contextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from starlette.concurrency import run_in_threadpool
+from starlette.responses import StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from backend.auth import require_api_auth
 from backend.jobs import docx, store, workflow
@@ -23,7 +25,11 @@ from backend.jobs.models import (
     MatchLevel,
     Profile,
     ProfileWrite,
+    QuestionAccepted,
+    QuestionCompleted,
+    QuestionError,
     QuestionRequest,
+    QuestionStreamEvent,
 )
 from backend.llm import LLMError
 
@@ -161,12 +167,60 @@ def analyze_job(job_id: int, body: AnalysisRequest) -> JobDetail:
         return store.get_job(job_id)
 
 
-@router.post("/{job_id}/questions", response_model=JobDetail)
-def ask_question(job_id: int, body: QuestionRequest) -> JobDetail:
+class QuestionResponse(StreamingResponse):
+    media_type = "text/event-stream"
+
+    def __init__(
+        self, content: AsyncIterator[str], claim: store.Claim | None, status_code: int = 200
+    ):
+        super().__init__(
+            content,
+            status_code=status_code,
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+        self.claim = claim
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            # Also runs if disconnected before the generator starts or while sending an event.
+            # Short synchronous cleanup cannot be interrupted by ASGI cancellation.
+            try:
+                await self.body_iterator.aclose()
+            finally:
+                if self.claim:
+                    store.finish_operation(self.claim, error="回复已中断，问题已保存，可以重试")
+
+
+def _event(value: QuestionStreamEvent) -> str:
+    return f"event: {value.root.type}\ndata: {value.model_dump_json()}\n\n"
+
+
+@router.post(
+    "/{job_id}/questions",
+    response_class=QuestionResponse,
+    responses={200: {"model": QuestionStreamEvent, "description": "追问 SSE 事件流"}},
+)
+def ask_question(job_id: int, body: QuestionRequest) -> QuestionResponse:
     with _api_errors():
-        if claim := store.start_question(job_id, str(body.request_id), body.question):
-            workflow.answer(claim)
-        return store.get_job(job_id)
+        claim = store.start_question(job_id, str(body.request_id), body.question)
+
+    async def events() -> AsyncIterator[str]:
+        yield _event(QuestionStreamEvent(QuestionAccepted()))
+        try:
+            if claim:
+                async with aclosing(workflow.answer(claim)) as answer:
+                    async for delta in answer:
+                        yield _event(QuestionStreamEvent(delta))
+            yield _event(QuestionStreamEvent(QuestionCompleted(job=store.get_job(job_id))))
+        except (LLMError, store.Conflict, store.NotFound) as exc:
+            yield _event(QuestionStreamEvent(QuestionError(message=str(exc))))
+        except Exception:
+            # Never expose raw transport, configuration or database contents to the browser.
+            yield _event(QuestionStreamEvent(QuestionError(message="回复未完成，请重试")))
+
+    return QuestionResponse(events(), claim)
 
 
 @router.get("/{job_id}/context", response_model=Context)

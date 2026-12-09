@@ -1,8 +1,8 @@
 from datetime import date as Date
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, RootModel, field_validator, model_validator
 
 JobStatus = Literal["待决定", "已联系", "已跳过"]
 MatchLevel = Literal["高", "中高", "中", "中低", "低"]
@@ -105,6 +105,7 @@ class Analysis(BaseModel):
 
 class Message(BaseModel):
     id: int
+    request_id: UUID
     role: Literal["user", "assistant"]
     content: str
     created_at: str
@@ -164,6 +165,36 @@ class AnalysisRequest(JobRequest):
 
 class QuestionRequest(AnalysisRequest):
     question: str = Field(min_length=1, max_length=10_000)
+
+
+class QuestionAccepted(BaseModel):
+    type: Literal["accepted"] = "accepted"
+
+
+class QuestionDelta(BaseModel):
+    type: Literal["text", "reasoning"]
+    text: str
+
+
+class QuestionCompleted(BaseModel):
+    type: Literal["completed"] = "completed"
+    job: JobDetail
+
+
+class QuestionError(BaseModel):
+    type: Literal["error"] = "error"
+    message: str
+
+
+class QuestionStreamEvent(
+    RootModel[
+        Annotated[
+            QuestionAccepted | QuestionDelta | QuestionCompleted | QuestionError,
+            Field(discriminator="type"),
+        ]
+    ]
+):
+    """JSON data in each named SSE event of a question response."""
 
 
 class Context(BaseModel):

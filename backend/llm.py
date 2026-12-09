@@ -1,9 +1,9 @@
-"""Responses API requests."""
+"""Responses API requests and cancellable text/reasoning streams."""
 
 import json
 import re
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from types import TracebackType
 from typing import Literal, Self
@@ -29,6 +29,12 @@ class LLMError(RuntimeError):
 
 class _OutputTruncated(ValueError):
     """The model reached its output token limit."""
+
+
+@dataclass(frozen=True)
+class LLMStreamDelta:
+    type: Literal["text", "reasoning"]
+    text: str
 
 
 class OpenAIResponses:
@@ -120,9 +126,12 @@ class LLMClient:
         api_key: str,
         *,
         transport: httpx.BaseTransport | None = None,
+        async_transport: httpx.AsyncBaseTransport | None = None,
     ):
         self._protocol = create_protocol(config)
         self._headers = self._protocol.auth_headers(api_key)
+        self._timeout = config.timeout
+        self._async_transport = async_transport
         self._http = httpx.Client(
             headers=self._headers,
             timeout=config.timeout,
@@ -153,6 +162,63 @@ class LLMClient:
 
     def invoke_messages(self, messages: list[dict[str, str]]) -> str:
         return self._invoke(messages, str, "模型未返回有效文本，请重试")
+
+    async def stream_messages(
+        self, messages: list[dict[str, str]]
+    ) -> AsyncIterator[LLMStreamDelta]:
+        payload = {**self._protocol.payload(messages), "stream": True}
+        try:
+            async with (
+                httpx.AsyncClient(
+                    headers=self._headers,
+                    timeout=self._timeout,
+                    transport=self._async_transport,
+                    follow_redirects=False,
+                ) as client,
+                client.stream("POST", self._protocol.endpoint, json=payload) as response,
+            ):
+                if response.status_code == 429 or 500 <= response.status_code < 600:
+                    raise LLMError(f"模型服务暂不可用（HTTP {response.status_code}），请稍后重试")
+                if not 200 <= response.status_code < 300:
+                    raise LLMError(
+                        f"模型服务拒绝请求（HTTP {response.status_code}），请检查模型设置"
+                    )
+                async for event in _stream_events(response):
+                    event_type = event.get("type")
+                    if event_type == "response.completed":
+                        # Validate the final response before the caller commits any output.
+                        self._protocol.parse(event["response"])
+                        return
+                    if event_type == "response.incomplete":
+                        raise _OutputTruncated
+                    if event_type in {"response.failed", "error"}:
+                        raise LLMError("模型生成失败，请重试")
+                    kind = None
+                    if event_type == "response.output_text.delta":
+                        kind = "text"
+                    elif event_type in {
+                        "response.reasoning_text.delta",
+                        "response.reasoning_summary_text.delta",
+                    }:
+                        kind = "reasoning"
+                    if kind is not None:
+                        delta = event["delta"]
+                        if not isinstance(delta, str):
+                            raise ValueError("Invalid stream delta")
+                        if delta:
+                            yield LLMStreamDelta(kind, delta)
+                raise LLMError("模型回复连接中断，未收到完整回答，请重试")
+        except _OutputTruncated:
+            raise LLMError("模型输出达到长度限制，请提高最大输出 Token 数后重试") from None
+        except (
+            httpx.TimeoutException,
+            httpx.NetworkError,
+            httpx.RemoteProtocolError,
+            httpx.ProxyError,
+        ):
+            raise LLMError("模型回复连接中断或超时，请检查网络后重试") from None
+        except httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, AttributeError:
+            raise LLMError("模型流式响应无效，请重试") from None
 
     def _invoke[Result](
         self,
@@ -197,3 +263,18 @@ class LLMClient:
             time.sleep(0.5)
         # Raw transport/parser errors may contain secrets; do not chain them.
         raise LLMError(error) from None
+
+
+async def _stream_events(response: httpx.Response) -> AsyncIterator[dict]:
+    data: list[str] = []
+    async for line in response.aiter_lines():
+        if not line:
+            if data:
+                event = json.loads("\n".join(data))
+                if not isinstance(event, dict):
+                    raise ValueError("Invalid stream event")
+                yield event
+                data.clear()
+        elif line.startswith("data:"):
+            data.append(line[5:].removeprefix(" "))
+    # A stream without a final event separator is truncated, not completed.

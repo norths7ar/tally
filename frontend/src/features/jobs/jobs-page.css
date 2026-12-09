@@ -283,6 +283,23 @@
   min-width: 0;
 }
 
+.jobs-chat-reasoning {
+  color: var(--gray-11);
+  font-size: var(--font-size-2);
+  border-inline-start: 2px solid var(--gray-5);
+  padding-inline-start: var(--space-3);
+}
+
+.jobs-chat-reasoning summary {
+  cursor: pointer;
+}
+
+.jobs-chat-reasoning[open] > div {
+  margin-top: var(--space-2);
+  max-height: 18rem;
+  overflow: auto;
+}
+
 .jobs-chat-user,
 .jobs-greeting {
   background: var(--gray-2);

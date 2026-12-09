@@ -1,13 +1,22 @@
 """Job intake, evaluation, and contextual questions outside SQLite transactions."""
 
 import json
+from collections.abc import AsyncIterator
+from contextlib import aclosing
 from dataclasses import replace
 from string import Template
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.jobs import matching, store
-from backend.jobs.models import Encounter, JobDetail, JobFields, MatchLevel, Profile
+from backend.jobs.models import (
+    Encounter,
+    JobDetail,
+    JobFields,
+    MatchLevel,
+    Profile,
+    QuestionDelta,
+)
 from backend.jobs.prompts import GREETING_GUIDANCE, QUESTION_SYSTEM_PROMPT
 from backend.llm import LLMClient, LLMConfig, LLMError
 from backend.settings.store import ExtractionSnapshot, load_extraction_snapshot
@@ -156,7 +165,7 @@ def analyze(claim: store.Claim) -> None:
     )
 
 
-def answer(claim: store.Claim) -> None:
+async def answer(claim: store.Claim) -> AsyncIterator[QuestionDelta]:
     inputs = store.operation_input(claim)
     assert inputs.question is not None
     if not inputs.profile.resume_text.strip():
@@ -180,8 +189,14 @@ def answer(claim: store.Claim) -> None:
             *(message.model_dump(include={"role", "content"}) for message in inputs.job.messages),
             {"role": "user", "content": inputs.question},
         ]
+        parts: list[str] = []
         with LLMClient(config, snapshot.api_key) as client:
-            result = client.invoke_messages(messages).strip()
+            async with aclosing(client.stream_messages(messages)) as stream:
+                async for delta in stream:
+                    if delta.type == "text":
+                        parts.append(delta.text)
+                    yield QuestionDelta(type=delta.type, text=delta.text)
+        result = "".join(parts).strip()
         if not result:
             raise LLMError("模型未返回有效回答，请重试")
     except LLMError as exc:
