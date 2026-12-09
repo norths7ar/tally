@@ -846,6 +846,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/browser-visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Browser Visit */
+        post: operations["record_browser_visit_api_jobs_browser_visits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -862,6 +879,23 @@ export interface paths {
         head?: never;
         /** Update Job */
         patch: operations["update_job_api_jobs__job_id__patch"];
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/browser-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Browser History */
+        get: operations["get_browser_history_api_jobs__job_id__browser_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/jobs/{job_id}/analysis": {
@@ -1130,6 +1164,77 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** BrowserRelatedJob */
+        BrowserRelatedJob: {
+            /** Id */
+            id: number;
+            /** Company */
+            company: string;
+            /** Role */
+            role: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "待决定" | "已联系" | "已跳过";
+            /** Contact */
+            contact: string;
+            /** Source Url */
+            source_url: string | null;
+            /** Reason */
+            reason: string;
+        };
+        /** BrowserVisitCreate */
+        BrowserVisitCreate: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Source Url */
+            source_url: string;
+            /**
+             * Company
+             * @default
+             */
+            company: string;
+            /** Role */
+            role: string;
+            /**
+             * City
+             * @default
+             */
+            city: string;
+            /**
+             * Salary
+             * @default
+             */
+            salary: string;
+            /**
+             * Contact
+             * @default
+             */
+            contact: string;
+            /** Raw Jd */
+            raw_jd: string;
+        };
+        /** BrowserVisitResult */
+        BrowserVisitResult: {
+            job: components["schemas"]["JobDetail"];
+            /** First Seen At */
+            first_seen_at: string;
+            /** Last Seen At */
+            last_seen_at: string;
+            /** Seen Count */
+            seen_count: number;
+            /** Related */
+            related: components["schemas"]["BrowserRelatedJob"][];
+        };
         /** BulkCategoryUpdateResponse */
         BulkCategoryUpdateResponse: {
             /** Updated Count */
@@ -1363,6 +1468,10 @@ export interface components {
             notes: string;
             /** Id */
             id: number;
+            /** Observed At */
+            observed_at?: string | null;
+            /** Source Url */
+            source_url?: string | null;
         };
         /** EncounterInput */
         EncounterInput: {
@@ -4424,6 +4533,41 @@ export interface operations {
             };
         };
     };
+    record_browser_visit_api_jobs_browser_visits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tracker_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrowserVisitCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserVisitResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_job_api_jobs__job_id__get: {
         parameters: {
             query?: never;
@@ -4481,6 +4625,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_browser_history_api_jobs__job_id__browser_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: {
+                tracker_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserVisitResult"];
                 };
             };
             /** @description Validation Error */

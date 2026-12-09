@@ -30,7 +30,10 @@ export function JobsPage() {
   const activeTab = parseTab(params.get("tab"));
 
   const [filters, setFilters] = useState<JobFilters>({});
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(() => {
+    const id = Number(params.get("job"));
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  });
   const [showListOnMobile, setShowListOnMobile] = useState(false);
 
   const [composeDraft, setComposeDraft] = useState<ComposeDraft>(createComposeDraft);

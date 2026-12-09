@@ -70,6 +70,19 @@ CREATE INDEX IF NOT EXISTS encounter_by_job_idx ON encounters(job_id, date DESC,
 CREATE INDEX IF NOT EXISTS encounter_jd_hash_idx ON encounters(jd_hash);
 CREATE INDEX IF NOT EXISTS encounter_jd_length_idx ON encounters(jd_length);
 
+CREATE TABLE IF NOT EXISTS browser_sources (
+    source_url TEXT PRIMARY KEY,
+    job_id INTEGER NOT NULL UNIQUE REFERENCES jobs(id)
+);
+
+CREATE TABLE IF NOT EXISTS browser_visits (
+    request_id TEXT PRIMARY KEY,
+    request_hash TEXT NOT NULL,
+    encounter_id INTEGER NOT NULL UNIQUE REFERENCES encounters(id),
+    source_url TEXT NOT NULL REFERENCES browser_sources(source_url),
+    observed_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS operations (
     id INTEGER PRIMARY KEY,
     job_id INTEGER NOT NULL REFERENCES jobs(id),

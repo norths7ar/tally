@@ -13,6 +13,8 @@ from backend.auth import require_api_auth
 from backend.jobs import docx, store, workflow
 from backend.jobs.models import (
     AnalysisRequest,
+    BrowserVisitCreate,
+    BrowserVisitResult,
     Context,
     DocxPreview,
     Intake,
@@ -147,10 +149,22 @@ def save_intake(intake_id: int, body: IntakeSave) -> JobDetail:
         return store.get_job(job_id)
 
 
+@router.post("/browser-visits", response_model=BrowserVisitResult)
+def record_browser_visit(body: BrowserVisitCreate) -> BrowserVisitResult:
+    with _api_errors():
+        return store.record_browser_visit(body)
+
+
 @router.get("/{job_id}", response_model=JobDetail)
 def get_job(job_id: int) -> JobDetail:
     with _api_errors():
         return store.get_job(job_id)
+
+
+@router.get("/{job_id}/browser-history", response_model=BrowserVisitResult)
+def get_browser_history(job_id: int) -> BrowserVisitResult:
+    with _api_errors():
+        return store.get_browser_history(job_id)
 
 
 @router.patch("/{job_id}", response_model=JobDetail)

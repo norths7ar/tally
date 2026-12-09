@@ -186,10 +186,22 @@ function JobOverview({ job }: { job: JobDetail }) {
       {job.encounters.map((encounter, index) => (
         <details key={encounter.id} open={index === 0} className="jobs-disclosure">
           <summary>
-            {[encounter.date, encounter.platform, encounter.contact, encounter.salary]
+            {[
+              encounter.observed_at
+                ? new Date(encounter.observed_at).toLocaleString("zh-CN")
+                : encounter.date,
+              encounter.platform,
+              encounter.contact,
+              encounter.salary,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </summary>
+          {encounter.source_url && (
+            <a href={encounter.source_url} target="_blank" rel="noreferrer">
+              查看岗位原文
+            </a>
+          )}
           {encounter.notes && (
             <div className="jobs-prose">
               <Text weight="medium">备注：</Text>

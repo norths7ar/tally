@@ -2,6 +2,7 @@
 
 import hmac
 import os
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
@@ -24,6 +25,27 @@ from backend.settings.routes import router as settings_router
 from backend.settings.store import initialize_settings
 
 runtime_router = APIRouter(prefix="/api/internal/service", include_in_schema=False)
+
+
+def _local_extension_job_write(request: Request) -> bool:
+    """Allow local extension visit, analysis and job updates, not website CORS."""
+    allowed_path = {
+        "POST": r"/api/jobs/(?:browser-visits|[1-9][0-9]*/analysis)",
+        "PATCH": r"/api/jobs/[1-9][0-9]*",
+    }.get(request.method)
+    return (
+        allowed_path is not None
+        and request.client is not None
+        and request.client.host in {"127.0.0.1", "::1"}
+        and re.fullmatch(
+            r"(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?",
+            request.headers.get("host", "").lower(),
+        )
+        is not None
+        and re.fullmatch(r"chrome-extension://[a-p]{32}", request.headers.get("origin", ""))
+        is not None
+        and re.fullmatch(allowed_path, request.url.path) is not None
+    )
 
 
 def _controller(request: Request, token: str | None) -> dict:
@@ -88,7 +110,9 @@ def create_app() -> FastAPI:
 
     @application.middleware("http")
     async def same_origin_writes(request: Request, call_next):
-        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and not _local_extension_job_write(
+            request
+        ):
             origin = request.headers.get("origin")
             expected = str(request.base_url).rstrip("/")
             if request.headers.get("sec-fetch-site") == "cross-site" or (

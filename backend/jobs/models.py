@@ -1,8 +1,18 @@
+import re
 from datetime import date as Date
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    RootModel,
+    field_validator,
+    model_validator,
+)
 
 JobStatus = Literal["待决定", "已联系", "已跳过"]
 MatchLevel = Literal["高", "中高", "中", "中低", "低"]
@@ -92,6 +102,8 @@ class EncounterInput(BaseModel):
 
 class Encounter(EncounterInput):
     id: int
+    observed_at: str | None = None
+    source_url: str | None = None
 
 
 class Analysis(BaseModel):
@@ -133,6 +145,48 @@ class JobDetail(JobSummary):
     analyses: list[Analysis]
     messages: list[Message]
     unfinished_questions: list[UnfinishedQuestion]
+
+
+class BrowserVisitCreate(JobRequest):
+    request_id: UUID
+    observed_at: AwareDatetime
+    source_url: str = Field(max_length=4096)
+    company: str = Field(default="", max_length=250)
+    role: str = Field(min_length=1, max_length=250)
+    city: str = Field(default="", max_length=250)
+    salary: str = Field(default="", max_length=250)
+    contact: str = Field(default="", max_length=250)
+    raw_jd: str = Field(min_length=1, max_length=MAX_JD_LENGTH)
+
+    @field_validator("source_url")
+    @classmethod
+    def canonical_source_url(cls, value: str) -> str:
+        url = urlsplit(value)
+        if (
+            url.scheme != "https"
+            or url.netloc.lower() not in {"www.zhipin.com", "zhipin.com"}
+            or not re.fullmatch(r"/job_detail/[A-Za-z0-9_-]+\.html", url.path)
+        ):
+            raise ValueError("来源必须为 BOSS 直聘岗位详情链接")
+        return f"https://www.zhipin.com{url.path}"
+
+
+class BrowserRelatedJob(BaseModel):
+    id: int
+    company: str
+    role: str
+    status: JobStatus
+    contact: str
+    source_url: str | None
+    reason: str
+
+
+class BrowserVisitResult(BaseModel):
+    job: JobDetail
+    first_seen_at: str
+    last_seen_at: str
+    seen_count: int
+    related: list[BrowserRelatedJob]
 
 
 class IntakeCreate(EncounterInput):

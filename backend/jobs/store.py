@@ -16,6 +16,9 @@ from backend.jobs import matching
 from backend.jobs.docx import clean_filename
 from backend.jobs.models import (
     Analysis,
+    BrowserRelatedJob,
+    BrowserVisitCreate,
+    BrowserVisitResult,
     Encounter,
     EncounterInput,
     Intake,
@@ -222,6 +225,11 @@ SELECT jobs.*,
     (SELECT max(date) FROM encounters WHERE encounters.job_id = jobs.id) AS latest_encounter_date,
     latest.id AS analysis_id, latest.result_json AS analysis_json,
     latest.completed_at AS analysis_created_at, latest.profile_fingerprint,
+    (SELECT jd_hash FROM encounters WHERE id = latest.encounter_id) AS analysis_jd_hash,
+    (SELECT e.jd_hash FROM encounters e
+     LEFT JOIN browser_visits v ON v.encounter_id = e.id
+     WHERE e.job_id = jobs.id
+     ORDER BY e.date DESC, v.observed_at DESC, e.id DESC LIMIT 1) AS latest_jd_hash,
     attempt.status AS attempt_status, attempt.error AS attempt_error,
     attempt.expires_at AS attempt_expires_at
 FROM jobs
@@ -257,7 +265,11 @@ def _summary(row: Row, fingerprint: str) -> JobSummary:
         latest_analysis=analysis,
         analysis_status=status,
         analysis_error=error,
-        analysis_stale=analysis is not None and fingerprint != row["profile_fingerprint"],
+        analysis_stale=analysis is not None
+        and (
+            fingerprint != row["profile_fingerprint"]
+            or row["analysis_jd_hash"] != row["latest_jd_hash"]
+        ),
     )
 
 
@@ -327,8 +339,10 @@ def _job_detail(conn: Connection, job_id: int) -> JobDetail:
     encounters = [
         Encounter.model_validate(dict(encounter))
         for encounter in conn.execute(
-            """SELECT id, date, platform, contact, salary, raw_jd, notes
-               FROM encounters WHERE job_id = ? ORDER BY date DESC, id DESC""",
+            """SELECT e.id, e.date, e.platform, e.contact, e.salary, e.raw_jd, e.notes,
+                      v.observed_at, v.source_url
+               FROM encounters e LEFT JOIN browser_visits v ON v.encounter_id = e.id
+               WHERE e.job_id = ? ORDER BY e.date DESC, v.observed_at DESC, e.id DESC""",
             (job_id,),
         )
     ]
@@ -616,6 +630,195 @@ def _new_operation(
     return Claim("operations", row["id"], token)
 
 
+def _insert_job(conn: Connection, fields: JobFields) -> int:
+    data = _job_fields(fields)
+    columns = ", ".join(data)
+    values = ", ".join(f":{name}" for name in data)
+    return conn.execute(
+        f"INSERT INTO jobs ({columns}) VALUES ({values}) RETURNING id", data
+    ).fetchone()["id"]
+
+
+def _insert_encounter(
+    conn: Connection,
+    job_id: int,
+    intake_id: int,
+    encounter: EncounterInput,
+    jd_hash: str,
+    greeting_enabled: bool,
+) -> int:
+    jd = matching.normalize(encounter.raw_jd)
+    return conn.execute(
+        """INSERT INTO encounters (
+           job_id, intake_id, date, platform, contact, salary, raw_jd, notes,
+           jd_hash, jd_normalized, jd_length, greeting_enabled
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""",
+        (
+            job_id,
+            intake_id,
+            encounter.date.isoformat(),
+            encounter.platform,
+            encounter.contact,
+            encounter.salary,
+            encounter.raw_jd,
+            encounter.notes,
+            jd_hash,
+            jd,
+            len(jd),
+            greeting_enabled,
+        ),
+    ).fetchone()["id"]
+
+
+def _related_browser_jobs(
+    conn: Connection, job_id: int, company: str, role: str, contact: str
+) -> list[BrowserRelatedJob]:
+    company_key = matching.company_identity(company)
+    if not company_key:
+        return []
+    role_key = matching.role_identity(role)
+    related = []
+    for row in conn.execute(
+        """SELECT j.*, s.source_url, coalesce((
+                   SELECT e.contact FROM encounters e
+                   LEFT JOIN browser_visits v ON v.encounter_id = e.id
+                   WHERE e.job_id = j.id AND e.contact <> ''
+                   ORDER BY e.date DESC, v.observed_at DESC, e.id DESC LIMIT 1
+               ), '') AS contact
+               FROM jobs j LEFT JOIN browser_sources s ON s.job_id = j.id
+               WHERE j.id <> ? AND j.company_key = ?
+               ORDER BY (j.role_key = ?) DESC, (j.status = '已联系') DESC,
+                        j.id DESC LIMIT 8""",
+        (job_id, company_key, role_key),
+    ):
+        reason = "同公司、岗位名称相同" if row["role_key"] == role_key else "同公司"
+        if contact and row["contact"] and contact.casefold() != row["contact"].casefold():
+            reason += "、联系人名称不同"
+        related.append(
+            BrowserRelatedJob(
+                id=row["id"],
+                company=row["company"],
+                role=row["role"],
+                status=row["status"],
+                contact=row["contact"],
+                source_url=row["source_url"],
+                reason=reason,
+            )
+        )
+    return related
+
+
+def _browser_history(conn: Connection, job_id: int) -> BrowserVisitResult:
+    job = _job_detail(conn, job_id)
+    times = [item.observed_at or item.date.isoformat() for item in job.encounters]
+    contact = conn.execute(
+        """SELECT contact FROM encounters WHERE job_id = ? AND contact <> ''
+           ORDER BY date DESC, id DESC LIMIT 1""",
+        (job_id,),
+    ).fetchone()
+    return BrowserVisitResult(
+        job=job,
+        first_seen_at=min(times),
+        last_seen_at=max(times),
+        seen_count=len(times),
+        related=_related_browser_jobs(
+            conn, job_id, job.company, job.role, contact["contact"] if contact else ""
+        ),
+    )
+
+
+def get_browser_history(job_id: int) -> BrowserVisitResult:
+    with _connection() as conn:
+        return _browser_history(conn, job_id)
+
+
+def record_browser_visit(body: BrowserVisitCreate) -> BrowserVisitResult:
+    request_id = str(body.request_id)
+    signature = hash_payload(body.model_dump(mode="json", exclude={"request_id"}))
+    observed_at = body.observed_at.astimezone(UTC).isoformat(timespec="microseconds")
+    with _connection(write=True) as conn:
+        previous = conn.execute(
+            """SELECT v.request_hash, s.job_id FROM browser_visits v
+               JOIN browser_sources s ON s.source_url = v.source_url WHERE v.request_id = ?""",
+            (request_id,),
+        ).fetchone()
+        if previous is not None:
+            if previous["request_hash"] != signature:
+                raise Conflict("同一浏览记录请求已用于不同内容")
+            job_id = previous["job_id"]
+        else:
+            source = conn.execute(
+                "SELECT job_id FROM browser_sources WHERE source_url = ?", (body.source_url,)
+            ).fetchone()
+            fields = JobFields(
+                company=body.company, role=body.role, city=body.city, salary=body.salary
+            )
+            if source is None:
+                job_id = _insert_job(conn, fields)
+                conn.execute(
+                    "INSERT INTO browser_sources (source_url, job_id) VALUES (?, ?)",
+                    (body.source_url, job_id),
+                )
+            else:
+                job_id = source["job_id"]
+                # Later logged-in visits may expose fields missing on the first visit.
+                # Preserve existing values, including any explicit user corrections.
+                existing = _row(conn, "jobs", job_id)
+                additions = {
+                    name: getattr(fields, name)
+                    for name in ("company", "role", "city", "salary")
+                    if not existing[name] and getattr(fields, name)
+                }
+                if "company" in additions:
+                    additions["company_key"] = matching.company_identity(additions["company"])
+                if "role" in additions:
+                    additions["role_key"] = matching.role_identity(additions["role"])
+                if additions:
+                    assignments = ", ".join(f"{name} = :{name}" for name in additions)
+                    conn.execute(
+                        f"UPDATE jobs SET {assignments} WHERE id = :job_id",
+                        {**additions, "job_id": job_id},
+                    )
+
+            encounter = EncounterInput(
+                date=body.observed_at.astimezone().date(),
+                platform="BOSS直聘",
+                contact=body.contact,
+                salary=body.salary,
+                raw_jd=body.raw_jd,
+            )
+            jd_hash = matching.jd_hash(matching.normalize(encounter.raw_jd) or encounter.raw_jd)
+            # Encounters keep the same provenance relationship as manually saved JD records.
+            intake_id = conn.execute(
+                """INSERT INTO intakes (
+                    id, request_id, request_hash, encounter_json, jd_hash, greeting_enabled,
+                    fields_json, status, job_id, save_hash
+                ) VALUES (
+                    max(coalesce((SELECT max(id) FROM intakes), 0),
+                        coalesce((SELECT max(id) FROM discarded_intakes), 0)) + 1,
+                    ?, ?, ?, ?, 1, ?, 'saved', ?, ?
+                ) RETURNING id""",
+                (
+                    f"browser:{request_id}",
+                    signature,
+                    encounter.model_dump_json(),
+                    jd_hash,
+                    fields.model_dump_json(),
+                    job_id,
+                    signature,
+                ),
+            ).fetchone()["id"]
+            encounter_id = _insert_encounter(conn, job_id, intake_id, encounter, jd_hash, True)
+            conn.execute(
+                """INSERT INTO browser_visits
+                   (request_id, request_hash, encounter_id, source_url, observed_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (request_id, signature, encounter_id, body.source_url, observed_at),
+            )
+
+        return _browser_history(conn, job_id)
+
+
 def save_intake(intake_id: int, body: IntakeSave) -> tuple[int, Claim | None]:
     signature = hash_payload(body.model_dump(mode="json"))
     with _connection(write=True) as conn:
@@ -640,13 +843,7 @@ def save_intake(intake_id: int, body: IntakeSave) -> tuple[int, Claim | None]:
                 fields = JobFields.model_validate_json(row["fields_json"])
             if fields is None:
                 raise ValueError("请先补充新岗位的结构化信息")
-            data = _job_fields(fields)
-            columns = ", ".join(data)
-            values = ", ".join(f":{name}" for name in data)
-            job = conn.execute(
-                f"INSERT INTO jobs ({columns}) VALUES ({values}) RETURNING id", data
-            ).fetchone()
-            job_id = job["id"]
+            job_id = _insert_job(conn, fields)
         else:
             job_id = body.job_id
             if job_id is None or job_id not in json.loads(row["candidate_ids_json"]):
@@ -661,27 +858,9 @@ def save_intake(intake_id: int, body: IntakeSave) -> tuple[int, Claim | None]:
             ):
                 raise ValueError("该岗位没有可复用的分析，请选择重新分析")
 
-        jd = matching.normalize(encounter.raw_jd)
-        inserted = conn.execute(
-            """INSERT INTO encounters (
-               job_id, intake_id, date, platform, contact, salary, raw_jd, notes,
-               jd_hash, jd_normalized, jd_length, greeting_enabled
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""",
-            (
-                job_id,
-                intake_id,
-                encounter.date.isoformat(),
-                encounter.platform,
-                encounter.contact,
-                encounter.salary,
-                encounter.raw_jd,
-                encounter.notes,
-                row["jd_hash"],
-                jd,
-                len(jd),
-                row["greeting_enabled"],
-            ),
-        ).fetchone()
+        encounter_id = _insert_encounter(
+            conn, job_id, intake_id, encounter, row["jd_hash"], row["greeting_enabled"]
+        )
         conn.execute(
             """UPDATE intakes SET status = 'saved', job_id = ?, save_hash = ?, error = '',
                  claim_token = NULL, expires_at = NULL, encounter_json = ?
@@ -691,7 +870,7 @@ def save_intake(intake_id: int, body: IntakeSave) -> tuple[int, Claim | None]:
         claim = None
         if body.decision != "merge_reuse":
             claim = _new_operation(
-                conn, job_id, "analysis", f"intake:{intake_id}", encounter_id=inserted["id"]
+                conn, job_id, "analysis", f"intake:{intake_id}", encounter_id=encounter_id
             )
         return job_id, claim
 
@@ -715,7 +894,10 @@ def start_analysis(job_id: int, request_id: str) -> Claim | None:
             encounter_id = previous["encounter_id"]
         else:
             encounter = conn.execute(
-                "SELECT id FROM encounters WHERE job_id = ? ORDER BY date DESC, id DESC LIMIT 1",
+                """SELECT e.id FROM encounters e
+                   LEFT JOIN browser_visits v ON v.encounter_id = e.id
+                   WHERE e.job_id = ?
+                   ORDER BY e.date DESC, v.observed_at DESC, e.id DESC LIMIT 1""",
                 (job_id,),
             ).fetchone()
             encounter_id = encounter["id"]
