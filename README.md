@@ -24,6 +24,8 @@
 
 前端使用 React、TypeScript、Radix Themes 和 Vite，图表使用 ECharts；后端使用 FastAPI，数据存储在本机 SQLite 数据库中。前端 API 类型由后端 OpenAPI 定义生成。
 
+模型调用统一使用 OpenAI / DeepSeek Responses API（`openai_responses`），当前接入 DeepSeek 官方服务；对话历史由本地保存并随请求发送。
+
 应用在本地运行，不依赖云端数据库。自然语言解析会将输入内容发送给配置的 LLM 服务，因此并非完全离线。岗位匹配和追问还会发送简历、内部补充说明、JD 及相关对话；内部说明与招聘方可见的简历分开用于判断，不应直接抄入打招呼话术。配置保存在独立的 `data/settings.db`，API Key 加密保存，主密钥为 `data/.key`，登录密码保存校验摘要。真实数据与凭据不纳入 Git，不再读取 `.env` 或 `config.yaml`。
 
 应用代码按领域组织：`backend/` 包含共享基建及设置、饮食、账目、日记、录入、求职模块；`frontend/src/features/` 就近组织页面、子组件与样式。`service/` 管理实例生命周期，`scripts/` 提供维护命令，`tests/` 与 `docs/` 分别保存关键风险测试及操作文档。

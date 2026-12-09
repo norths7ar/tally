@@ -175,7 +175,7 @@ export function ModelSection({ settings }: { settings: Settings }) {
 }
 
 const modelSchema = z.object({
-  protocol: z.literal("openai_chat_completions"),
+  protocol: z.literal("openai_responses"),
   thinking: z.enum(["default", "disabled", "enabled"]),
   base_url: z
     .string()

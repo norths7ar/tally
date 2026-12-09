@@ -1,4 +1,4 @@
-"""Synchronous model requests with explicit wire-protocol dispatch."""
+"""Responses API requests."""
 
 import json
 import re
@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from types import TracebackType
-from typing import Literal, Protocol, Self
+from typing import Literal, Self
 from urllib.parse import urlsplit
 
 import httpx
@@ -14,7 +14,7 @@ import httpx
 
 @dataclass(frozen=True)
 class LLMConfig:
-    protocol: Literal["openai_chat_completions"]
+    protocol: Literal["openai_responses"]
     base_url: str
     model: str
     temperature: float
@@ -31,18 +31,7 @@ class _OutputTruncated(ValueError):
     """The model reached its output token limit."""
 
 
-class ChatProtocol(Protocol):
-    @property
-    def endpoint(self) -> str: ...
-
-    def auth_headers(self, api_key: str) -> dict[str, str]: ...
-
-    def payload(self, messages: list[dict[str, str]]) -> dict[str, object]: ...
-
-    def parse(self, response: httpx.Response, *, reject_truncated: bool = False) -> str: ...
-
-
-class OpenAIChatCompletions:
+class OpenAIResponses:
     def __init__(self, config: LLMConfig):
         self._config = config
         base = config.base_url.rstrip("/")
@@ -56,7 +45,7 @@ class OpenAIChatCompletions:
             or parsed.fragment
         ):
             raise LLMError("模型地址必须是无凭据、查询参数或片段的 HTTP(S) 地址")
-        self._endpoint = base if base.endswith("/chat/completions") else base + "/chat/completions"
+        self._endpoint = base if base.endswith("/responses") else base + "/responses"
 
     @property
     def endpoint(self) -> str:
@@ -72,23 +61,35 @@ class OpenAIChatCompletions:
     def payload(self, messages: list[dict[str, str]]) -> dict[str, object]:
         payload: dict[str, object] = {
             "model": self._config.model,
-            "max_tokens": self._config.max_tokens,
-            "messages": messages,
+            "max_output_tokens": self._config.max_tokens,
+            "input": messages,
+            "store": False,
         }
         if self._config.thinking != "enabled":
             payload["temperature"] = self._config.temperature
         if self._config.thinking != "default":
-            payload["thinking"] = {"type": self._config.thinking}
+            payload["reasoning"] = {
+                "effort": "high" if self._config.thinking == "enabled" else "none"
+            }
         return payload
 
-    def parse(self, response: httpx.Response, *, reject_truncated: bool = False) -> str:
-        choice = response.json()["choices"][0]
-        if not isinstance(choice, dict):
-            raise ValueError("Invalid completion choice")
-        if reject_truncated and choice.get("finish_reason") == "length":
+    def parse(self, response: dict) -> str:
+        if response.get("status") == "incomplete":
             raise _OutputTruncated
-        content = choice["message"]["content"]
-        if not isinstance(content, str) or not content.strip():
+        if response.get("status") != "completed":
+            raise ValueError("Response did not complete")
+        parts = []
+        for item in response["output"]:
+            if item.get("type") != "message":
+                continue
+            for part in item["content"]:
+                if part.get("type") == "output_text":
+                    text = part["text"]
+                    if not isinstance(text, str):
+                        raise ValueError("Invalid text content")
+                    parts.append(text)
+        content = "".join(parts)
+        if not content.strip():
             raise ValueError("Missing text content")
         return content
 
@@ -104,9 +105,9 @@ def _parse_json_object(content: str) -> dict:
     return result
 
 
-def create_protocol(config: LLMConfig) -> ChatProtocol:
-    if config.protocol == "openai_chat_completions":
-        return OpenAIChatCompletions(config)
+def create_protocol(config: LLMConfig) -> OpenAIResponses:
+    if config.protocol == "openai_responses":
+        return OpenAIResponses(config)
     raise LLMError("不支持的模型协议")
 
 
@@ -121,8 +122,9 @@ class LLMClient:
         transport: httpx.BaseTransport | None = None,
     ):
         self._protocol = create_protocol(config)
+        self._headers = self._protocol.auth_headers(api_key)
         self._http = httpx.Client(
-            headers=self._protocol.auth_headers(api_key),
+            headers=self._headers,
             timeout=config.timeout,
             transport=transport,
             follow_redirects=False,
@@ -150,15 +152,13 @@ class LLMClient:
         )
 
     def invoke_messages(self, messages: list[dict[str, str]]) -> str:
-        return self._invoke(messages, str, "模型未返回有效文本，请重试", reject_truncated=True)
+        return self._invoke(messages, str, "模型未返回有效文本，请重试")
 
     def _invoke[Result](
         self,
         messages: list[dict[str, str]],
         decode: Callable[[str], Result],
         invalid_content_error: str,
-        *,
-        reject_truncated: bool = False,
     ) -> Result:
         payload = self._protocol.payload(messages)
         error = "模型请求失败"
@@ -173,12 +173,10 @@ class LLMClient:
                     error = f"模型服务拒绝请求（HTTP {response.status_code}），请检查模型设置"
                 else:
                     try:
-                        return decode(
-                            self._protocol.parse(response, reject_truncated=reject_truncated)
-                        )
+                        return decode(self._protocol.parse(response.json()))
                     except _OutputTruncated:
                         error = "模型输出达到长度限制，请提高最大输出 Token 数后重试"
-                    except ValueError, KeyError, IndexError, TypeError:
+                    except ValueError, KeyError, IndexError, TypeError, AttributeError:
                         error = invalid_content_error
                         retry = True
             except (

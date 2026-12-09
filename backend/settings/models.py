@@ -93,7 +93,7 @@ class PromptSettingsUpdate(SettingsModel):
 
 
 class ModelSettings(SettingsModel):
-    protocol: Literal["openai_chat_completions"]
+    protocol: Literal["openai_responses"]
     thinking: Literal["default", "disabled", "enabled"]
     base_url: str = Field(min_length=1)
     model: str = Field(min_length=1)
@@ -202,7 +202,7 @@ class StoredSettings(SettingsModel):
 
 DEFAULT_SETTINGS = {
     "model": {
-        "protocol": "openai_chat_completions",
+        "protocol": "openai_responses",
         "thinking": "disabled",
         "base_url": "https://api.deepseek.com",
         "model": "deepseek-flash",

@@ -1906,7 +1906,7 @@ export interface components {
              * Protocol
              * @constant
              */
-            protocol: "openai_chat_completions";
+            protocol: "openai_responses";
             /**
              * Thinking
              * @enum {string}
