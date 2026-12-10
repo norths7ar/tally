@@ -2,6 +2,7 @@ import { extractJob, type JobSnapshot } from "./extract.js";
 import { openJobChat, operateChat, type ChatTarget } from "./send-page.js";
 import { deliveryActive, type DeliveryState } from "./send-contracts.js";
 import { diagnoseChatPage } from "./diagnose-chat.js";
+import { readRenamedStorage } from "./renamed-storage.js";
 
 interface SendRequest {
   tabId: number;
@@ -93,15 +94,17 @@ export class DeliveryController {
   }
 
   private async restore() {
-    const saved = await chrome.storage.local.get("trackerDeliveries");
-    this.journal = (saved.trackerDeliveries as DeliveryState[] | undefined) ?? [];
+    const saved = await readRenamedStorage(chrome.storage.local, {
+      tallyDeliveries: "trackerDeliveries",
+    });
+    this.journal = (saved.tallyDeliveries as DeliveryState[] | undefined) ?? [];
     for (const item of this.journal) {
       if (deliveryActive(item.phase)) {
         item.phase = "uncertain";
         item.message = "发送流程已中断，结果未确认；请在 BOSS 核对，不会自动重发。";
         item.updatedAt = new Date().toISOString();
       } else if (item.phase === "sent" && !item.statusRecorded) {
-        item.message = "消息已发送，PT 联系状态未确认，请核对。";
+        item.message = "消息已发送，Tally 联系状态未确认，请核对。";
       }
     }
     await this.persist();
@@ -120,7 +123,7 @@ export class DeliveryController {
   }
 
   private async persist() {
-    await chrome.storage.local.set({ trackerDeliveries: this.journal });
+    await chrome.storage.local.set({ tallyDeliveries: this.journal });
   }
 
   private async change(item: DeliveryState, phase: DeliveryState["phase"], message: string) {
@@ -140,7 +143,7 @@ export class DeliveryController {
       });
       if (this.latest?.id !== item.id) return;
       await chrome.storage.local.set({
-        trackerLastDeliveryDiagnostic: {
+        tallyLastDeliveryDiagnostic: {
           id: item.id,
           capturedAt: new Date().toISOString(),
           jobUrl: item.jobUrl,
@@ -371,7 +374,7 @@ export class DeliveryController {
         await this.change(
           item,
           "sent",
-          "已发送，但 PT 联系状态保存失败；请在 PT 手动标记，不要重发消息。",
+          "已发送，但 Tally 联系状态保存失败；请在 Tally 手动标记，不要重发消息。",
         );
       }
     } catch (error) {

@@ -64,18 +64,18 @@ def _controller(request: Request, token: str | None) -> dict:
 @runtime_router.get("/identity")
 def identity(
     request: Request,
-    x_tracker_control: Annotated[str | None, Header()] = None,
+    x_tally_control: Annotated[str | None, Header()] = None,
 ) -> dict:
-    runtime = _controller(request, x_tracker_control)
+    runtime = _controller(request, x_tally_control)
     return {"pid": os.getpid(), "instance": runtime["instance"]}
 
 
 @runtime_router.post("/shutdown")
 def shutdown(
     request: Request,
-    x_tracker_control: Annotated[str | None, Header()] = None,
+    x_tally_control: Annotated[str | None, Header()] = None,
 ) -> dict:
-    runtime = _controller(request, x_tracker_control)
+    runtime = _controller(request, x_tally_control)
     runtime["server"].should_exit = True
     return {"ok": True}
 
@@ -94,7 +94,7 @@ async def lifespan(_: FastAPI):
 
 
 def create_app() -> FastAPI:
-    application = FastAPI(title="拾记 API", lifespan=lifespan)
+    application = FastAPI(title="Tally API", lifespan=lifespan)
 
     @application.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError):
@@ -140,7 +140,7 @@ def create_app() -> FastAPI:
             {
                 "schema_version": 1,
                 "ok": True,
-                "service": "tracker",
+                "service": "tally",
                 "pid": os.getpid(),
                 "port": request.scope["server"][1],
                 "detail": "运行中",

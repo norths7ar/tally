@@ -5,6 +5,7 @@ import type { PageMessage, PanelCommand, PanelState, Reply } from "./contracts.j
 import { extractJob } from "./extract.js";
 import { textKey } from "./snapshot.js";
 import { DeliveryController } from "./delivery.js";
+import { readRenamedStorage } from "./renamed-storage.js";
 
 interface TabState extends PanelState {
   viewId?: string;
@@ -40,12 +41,14 @@ let mutationRevision = 0;
 const refreshed = new Map<string, number>();
 const refreshing = new Set<string>();
 const ready = (async () => {
-  const saved = await chrome.storage.local.get("tracker");
-  if (saved.tracker) stored = saved.tracker as Stored;
-  const session = await chrome.storage.session.get("trackerTabs");
-  tabs = (session.trackerTabs as Record<string, TabState> | undefined) ?? {};
-  const operations = await chrome.storage.session.get("trackerAnalyses");
-  analyses = (operations.trackerAnalyses as Record<string, AnalysisOperation> | undefined) ?? {};
+  const saved = await readRenamedStorage(chrome.storage.local, { tally: "tracker" });
+  if (saved.tally) stored = saved.tally as Stored;
+  const session = await readRenamedStorage(chrome.storage.session, {
+    tallyTabs: "trackerTabs",
+    tallyAnalyses: "trackerAnalyses",
+  });
+  tabs = (session.tallyTabs as Record<string, TabState> | undefined) ?? {};
+  analyses = (session.tallyAnalyses as Record<string, AnalysisOperation> | undefined) ?? {};
 })();
 let transaction: Promise<unknown> = ready;
 function serial<T>(work: () => Promise<T>): Promise<T> {
@@ -80,8 +83,8 @@ function event(state: TabState, message: string) {
   state.events = state.events.slice(-40);
 }
 async function persist() {
-  await chrome.storage.local.set({ tracker: stored });
-  await chrome.storage.session.set({ trackerTabs: tabs, trackerAnalyses: analyses });
+  await chrome.storage.local.set({ tally: stored });
+  await chrome.storage.session.set({ tallyTabs: tabs, tallyAnalyses: analyses });
 }
 function applyAnalysis(origin: string, job: Job) {
   for (const state of Object.values(tabs)) {
@@ -427,7 +430,7 @@ async function handle(
             updatingJobs.size ||
             deliveries.busy
           )
-            throw new Error("请先完成待保存记录和分析，再切换 PT 地址。");
+            throw new Error("请先完成待保存记录和分析，再切换 Tally 地址。");
           stored.origin = origin;
           tabs = {};
         }

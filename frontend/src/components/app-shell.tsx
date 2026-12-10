@@ -43,10 +43,10 @@ export function AppShell({ children, onLogout }: AppShellProps) {
       <aside className="app-sidebar">
         <div className="app-brand">
           <span className="app-brand-mark" aria-hidden="true">
-            拾
+            T
           </span>
           <span>
-            拾记<small>日常，自有脉络</small>
+            Tally<small>日常，自有脉络</small>
           </span>
         </div>
         <nav className="app-navigation">
@@ -74,7 +74,7 @@ export function AppShell({ children, onLogout }: AppShellProps) {
       </aside>
       <div className="app-main">
         <header className="app-mobile-header">
-          <span className="section-title">拾记</span>
+          <span className="section-title">Tally</span>
           <Button size="sm" variant="ghost" onClick={onLogout}>
             退出
           </Button>

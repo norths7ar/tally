@@ -6,6 +6,7 @@ import { renderMarkdown } from "./markdown.js";
 import { normalizeSalary } from "./salary.js";
 import { JobWriteQueue, type FieldDraft } from "./editor.js";
 import type { ChatTarget } from "./send-page.js";
+import { readRenamedStorage } from "./renamed-storage.js";
 
 function element<T extends HTMLElement>(id: string, type: { new (): T }): T {
   const found = document.getElementById(id);
@@ -136,7 +137,7 @@ function renderHistory(value: VisitResult, origin: string) {
     el("related").append(relatedElement(related, origin));
     if (related.status === "已联系") el("related-alerts").append(relatedElement(related, origin));
   }
-  element("pt-job", HTMLAnchorElement).href = `${origin}/jobs?tab=library&job=${value.job.id}`;
+  element("tally-job", HTMLAnchorElement).href = `${origin}/jobs?tab=library&job=${value.job.id}`;
 }
 function renderNotes(value: PanelState) {
   const job = value.result?.job;
@@ -261,11 +262,11 @@ function render(value: PanelState) {
   }
   button("follow").disabled = busy("follow");
   button("follow").textContent = value.enabled ? "暂停跟随" : "继续跟随";
-  const address = element("pt-url", HTMLInputElement);
+  const address = element("tally-url", HTMLInputElement);
   const addressValue = addressDraft ?? value.origin;
   if (address.value !== addressValue) address.value = addressValue;
   button("connect").disabled = busy("connect");
-  button("open-pt").disabled = busy("open-pt");
+  button("open-tally").disabled = busy("open-tally");
   say(
     !supportedPage
       ? showDelivery
@@ -280,7 +281,7 @@ function render(value: PanelState) {
   el("result").hidden = !snapshot;
   el("history").hidden = !job;
   el("decision").hidden = !job;
-  el("pt-job").hidden = !job;
+  el("tally-job").hidden = !job;
   el("source-details").hidden = !snapshot;
   button("copy").disabled = !snapshot || busy("copy");
   button("refresh").disabled = !job || busy("refresh");
@@ -402,7 +403,7 @@ function captureJob(): JobTarget {
   };
 }
 function assertTargetOrigin(target: JobTarget) {
-  if (connectedOrigin !== target.origin) throw new Error("PT 地址已变化，请回到原岗位重试。");
+  if (connectedOrigin !== target.origin) throw new Error("Tally 地址已变化，请回到原岗位重试。");
 }
 function updateJob(
   target: JobTarget,
@@ -664,12 +665,12 @@ action(
   "decision-status",
 );
 
-element("pt-url", HTMLInputElement).addEventListener("input", () => {
-  addressDraft = element("pt-url", HTMLInputElement).value;
+element("tally-url", HTMLInputElement).addEventListener("input", () => {
+  addressDraft = element("tally-url", HTMLInputElement).value;
 });
 action("connect", async () => {
   el("connection-status").textContent = "正在检查连接…";
-  const submitted = element("pt-url", HTMLInputElement).value;
+  const submitted = element("tally-url", HTMLInputElement).value;
   const origin = localOrigin(submitted);
   try {
     await command("configure", { origin });
@@ -680,7 +681,7 @@ action("connect", async () => {
   if (addressDraft === submitted) addressDraft = undefined;
   el("connection-status").textContent = `已连接 ${origin}`;
 });
-action("open-pt", async () => {
+action("open-tally", async () => {
   if (current) await chrome.tabs.create({ url: `${current.origin}/jobs`, active: true });
 });
 action("copy", async () => {
@@ -736,7 +737,7 @@ function downloadDiagnostic(report: unknown, kind: string) {
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = `pt-boss-${kind}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+  link.download = `tally-boss-${kind}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
@@ -771,7 +772,9 @@ action("export-diagnostics", async () => {
       target: { tabId, allFrames: true },
       func: diagnosePage,
     });
-    const stored = await chrome.storage.local.get("trackerLastDeliveryDiagnostic");
+    const stored = await readRenamedStorage(chrome.storage.local, {
+      tallyLastDeliveryDiagnostic: "trackerLastDeliveryDiagnostic",
+    });
     const report = {
       version: chrome.runtime.getManifest().version,
       capturedAt: new Date().toISOString(),
@@ -781,7 +784,7 @@ action("export-diagnostics", async () => {
       pending: state.pending,
       error: state.error,
       events: state.events,
-      lastDeliveryDiagnostic: stored.trackerLastDeliveryDiagnostic,
+      lastDeliveryDiagnostic: stored.tallyLastDeliveryDiagnostic,
     };
     downloadDiagnostic(report, "diagnostic");
     el("diagnostic-status").textContent = "诊断已导出到本机。";
@@ -817,11 +820,11 @@ async function selectTab(tabId: number) {
   el("result").hidden = true;
   el("save-notice").hidden = true;
   el("delivery").hidden = true;
-  el("pt-job").hidden = true;
+  el("tally-job").hidden = true;
   el("source-details").hidden = true;
   button("copy").disabled = true;
   button("follow").disabled = true;
-  button("open-pt").disabled = true;
+  button("open-tally").disabled = true;
   button("connect").disabled = true;
   button("export-diagnostics").disabled = true;
   button("export-chat-diagnostics").disabled = true;

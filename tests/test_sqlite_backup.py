@@ -14,7 +14,7 @@ class SQLiteBackupTest(unittest.TestCase):
         """源库损坏时不执行保留清理，已有快照逐字节不变且无残留文件。"""
         with tempfile.TemporaryDirectory() as temporary_directory:
             temporary_path = Path(temporary_directory)
-            source = temporary_path / "tracker.db"
+            source = temporary_path / "tally.db"
             destination_directory = temporary_path / "backups"
             with closing(sqlite3.connect(source)) as connection:
                 connection.execute("CREATE TABLE entries (value TEXT NOT NULL)")
@@ -41,23 +41,22 @@ class SQLiteBackupTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_directory:
             temporary_path = Path(temporary_directory)
             destination_directory = temporary_path / "backups" / "rolling"
-            for name in ("tracker", "jobs"):
+            for name in ("tally", "jobs"):
                 with closing(sqlite3.connect(temporary_path / f"{name}.db")) as connection:
                     connection.execute("CREATE TABLE entries (value TEXT NOT NULL)")
                     connection.execute("INSERT INTO entries VALUES (?)", (name,))
                     connection.commit()
 
             with (
-                patch.dict(os.environ, {"TRACKER_DATA_DIR": str(temporary_path)}),
+                patch.dict(os.environ, {"TALLY_DATA_DIR": str(temporary_path)}),
                 patch("sys.argv", ["backup_sqlite", "--keep", "1"]),
             ):
                 backup_sqlite.main()
 
             snapshots = {
-                name: next(destination_directory.glob(f"{name}-*.db"))
-                for name in ("tracker", "jobs")
+                name: next(destination_directory.glob(f"{name}-*.db")) for name in ("tally", "jobs")
             }
-            for name, other in (("tracker", "jobs"), ("jobs", "tracker")):
+            for name, other in (("tally", "jobs"), ("jobs", "tally")):
                 other_bytes = snapshots[other].read_bytes()
                 first_snapshot = snapshots[name]
                 snapshots[name] = backup_sqlite.create_backup(

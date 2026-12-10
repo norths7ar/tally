@@ -75,7 +75,7 @@ async function tick() {
       lastSent = Date.now();
     }
   } catch (error) {
-    console.debug("[PT follow]", error instanceof Error ? error.message : error);
+    console.debug("[Tally follow]", error instanceof Error ? error.message : error);
   } finally {
     busy = false;
   }

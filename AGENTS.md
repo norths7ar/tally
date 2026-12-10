@@ -8,7 +8,7 @@
 - `frontend/src/api/schema.d.ts` 从后端 OpenAPI 由 `openapi-typescript` 生成（只生成纯类型，轻量透明，不引入额外请求运行时）。
 - 前端在全局默认栈之外自选 Radix Themes（管理台表单与表格开箱即用、风格统一，配合设计变量与组件 CSS）、TanStack Query（统一管理列表缓存与变更后刷新）和 ECharts（收支与趋势图表）；ESLint 负责代码规则，Prettier 负责格式，tsc 负责类型检查。
 - Python 使用 uv 和项目 `.venv`，目标版本 3.14；Ruff 统一负责 lint、import 排序和格式化，行宽 100，保留 `ruff check` 与 `ruff format --check`。不新增永久测试或进行无关的全库格式化。
-- 应用配置统一由设置页面管理，保存于独立的 `data/settings.db`，密钥配套保存在 `data/.key`。日常记录与账目保存于实例目录下的 `tracker.db`，求职档案、岗位、遇到记录、分析及追问独立保存于 `jobs.db`，两库不交叉写入。
+- 应用配置统一由设置页面管理，保存于独立的 `data/settings.db`，密钥配套保存在 `data/.key`。日常记录与账目保存于实例目录下的 `tally.db`，求职档案、岗位、遇到记录、分析及追问独立保存于 `jobs.db`，两库不交叉写入。
 - 分类设置只影响今后的选项，不改历史记录；已使用的旧分类仍需正常显示、筛选和统计。
 - 服务生命周期由根目录 `service/` 下的独立 Python 程序管理。外部管理器仅调用 [服务接口](docs/service-management.md)，不接管内部进程、锁和运行文件。
 - README 保持简洁，介绍项目与必要操作；不记录开发过程，不另建决策流水账。

@@ -11,11 +11,11 @@ export function localOrigin(value: string): string {
     url.username ||
     url.password
   )
-    throw new Error("请填写本机 PT 地址，例如 http://127.0.0.1:18080。");
+    throw new Error("请填写本机 Tally 地址，例如 http://127.0.0.1:18080。");
   return url.origin;
 }
 
-// Only the extension worker calls PT. No page session or saved password is required.
+// Only the extension worker calls Tally. No page session or saved password is required.
 export async function request<T>(
   origin: string,
   path: string,
@@ -23,7 +23,7 @@ export async function request<T>(
   method: "GET" | "POST" | "PATCH" = body ? "POST" : "GET",
 ): Promise<T> {
   const base = localOrigin(origin);
-  if (!/^\/api\/(auth\/me|jobs(?:\/|$))/.test(path)) throw new Error("不支持的 PT 接口。");
+  if (!/^\/api\/(auth\/me|jobs(?:\/|$))/.test(path)) throw new Error("不支持的 Tally 接口。");
   let response: Response;
   try {
     response = await fetch(`${base}${path}`, {
@@ -35,22 +35,22 @@ export async function request<T>(
       signal: AbortSignal.timeout(body && path.endsWith("/analysis") ? 300000 : 15000),
     });
   } catch {
-    throw new Error(`无法连接 ${base} 或请求超时，请确认 PT 服务正在运行。`);
+    throw new Error(`无法连接 ${base} 或请求超时，请确认 Tally 服务正在运行。`);
   }
   if (response.status === 401)
-    throw new Error("PT 已启用密码保护；当前扩展尚未支持认证连接，不会保存或传送密码。");
+    throw new Error("Tally 已启用密码保护；当前扩展尚未支持认证连接，不会保存或传送密码。");
   if (response.status === 403)
-    throw new Error("PT 拒绝扩展写入，请确认后端已更新并通过 Service Desk 重启。");
-  if (response.status === 404) throw new Error("PT 接口尚未就绪，请确认地址及后端版本。");
+    throw new Error("Tally 拒绝扩展写入，请确认后端已更新并通过 Service Desk 重启。");
+  if (response.status === 404) throw new Error("Tally 接口尚未就绪，请确认地址及后端版本。");
   let data: unknown;
   try {
     data = await response.json();
   } catch {
-    throw new Error("服务未返回 PT JSON 数据，请确认连接地址。");
+    throw new Error("服务未返回 Tally JSON 数据，请确认连接地址。");
   }
   if (!response.ok) {
     const detail = data && typeof data === "object" && "detail" in data ? data.detail : undefined;
-    throw new Error(typeof detail === "string" ? detail : `PT 请求失败（${response.status}）`);
+    throw new Error(typeof detail === "string" ? detail : `Tally 请求失败（${response.status}）`);
   }
   return data as T;
 }

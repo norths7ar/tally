@@ -23,8 +23,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
-STATE_FILE = "personal-tracker.json"
-LOCK_FILE = "personal-tracker.lock"
+STATE_FILE = "tally.json"
+LOCK_FILE = "tally.lock"
 
 
 class ManagementError(Exception):
@@ -166,7 +166,7 @@ def control(state: dict, action: str, *, post: bool = False) -> dict:
     request = urllib.request.Request(
         f"http://127.0.0.1:{state['port']}/api/internal/service/{action}",
         data=b"" if post else None,
-        headers={"X-Tracker-Control": state["token"]},
+        headers={"X-Tally-Control": state["token"]},
         method="POST" if post else "GET",
     )
     # Never send private loopback control through an environment-configured proxy.
@@ -281,13 +281,13 @@ def start(data: Path, port: int) -> dict:
     logs.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     environment = dict(os.environ)
-    environment["TRACKER_DATA_DIR"] = str(data)
+    environment["TALLY_DATA_DIR"] = str(data)
     token = secrets.token_urlsafe(32)
-    environment["TRACKER_CONTROL_TOKEN"] = token
+    environment["TALLY_CONTROL_TOKEN"] = token
     environment["PYTHONIOENCODING"] = "utf-8"
     with (
-        (logs / f"tracker-{stamp}.stdout.log").open("wb") as stdout,
-        (logs / f"tracker-{stamp}.stderr.log").open("wb") as stderr,
+        (logs / f"tally-{stamp}.stdout.log").open("wb") as stdout,
+        (logs / f"tally-{stamp}.stderr.log").open("wb") as stderr,
     ):
         process = subprocess.Popen(
             [str(PYTHON), "-m", "service.runner", "--port", str(port)],

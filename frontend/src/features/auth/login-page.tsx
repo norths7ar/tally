@@ -22,7 +22,7 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
         className="login-panel"
         onSubmit={handleSubmit(({ password }) => login.mutate(password))}
       >
-        <h1 className="login-title">拾记</h1>
+        <h1 className="login-title">Tally</h1>
         <p className="login-description">登录后访问你的记录</p>
         <label className="login-label" htmlFor="password">
           密码

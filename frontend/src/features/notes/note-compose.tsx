@@ -3,9 +3,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { notesApi, type EventDateRange, type NoteItem } from "@/api/notes";
 import { DateInput } from "@/components/ui/date-input";
+import { readRenamedStorage } from "@/lib/renamed-storage";
 import { EventDatesEditor } from "./event-dates-editor";
 
-const DRAFT_KEY = "personal-tracker:notes-compose-draft:v1";
+const DRAFT_KEY = "tally:notes-compose-draft:v1";
 
 type Draft = {
   title: string;
@@ -24,7 +25,7 @@ function loadDraft(): Draft {
     eventDates: [],
   };
   try {
-    const raw = window.localStorage.getItem(DRAFT_KEY);
+    const raw = readRenamedStorage(DRAFT_KEY, "personal-tracker:notes-compose-draft:v1");
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<Draft> & { dateCustomized?: boolean };
     const title = typeof parsed.title === "string" ? parsed.title : "";

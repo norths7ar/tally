@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>PT · 求职跟随</title>
+    <title>Tally · 求职跟随</title>
     <link rel="stylesheet" href="popup.css" />
     <script type="module" src="popup.js"></script>
   </head>
@@ -166,8 +166,10 @@
         <p id="feedback" class="local-feedback" role="status" aria-live="polite" hidden></p>
         <div class="tool-actions">
           <button id="follow" class="quiet" disabled>暂停跟随</button>
-          <a id="pt-job" class="tool-button" target="_blank" rel="noreferrer" hidden>查看岗位 ↗</a>
-          <button id="open-pt" class="quiet" disabled>打开 PT</button>
+          <a id="tally-job" class="tool-button" target="_blank" rel="noreferrer" hidden
+            >查看岗位 ↗</a
+          >
+          <button id="open-tally" class="quiet" disabled>打开 Tally</button>
         </div>
         <p class="shortcut-row"><span>开关侧栏 · 默认快捷键</span><kbd>Alt + Shift + J</kbd></p>
         <details id="source-details">
@@ -181,9 +183,9 @@
         </details>
         <details id="connection">
           <summary>连接与设置</summary>
-          <label for="pt-url">PT 地址</label>
+          <label for="tally-url">Tally 地址</label>
           <div class="connection-row">
-            <input id="pt-url" type="url" value="http://127.0.0.1:18080" />
+            <input id="tally-url" type="url" value="http://127.0.0.1:18080" />
             <button id="connect" disabled>连接</button>
           </div>
           <p id="connection-status" class="local-feedback" role="status"></p>

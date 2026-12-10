@@ -391,7 +391,7 @@ class BatchExtractor:
             return 0.0
 
 
-DEFAULT_BATCH_BLOCKS = """你是 personal-tracker 的第一阶段语义分组助手。只把用户输入分成“财务”和“饮食”语义块，并保留上层语境；不要在这一阶段按每个金额拆成原子事件，也不要做最终分类。
+DEFAULT_BATCH_BLOCKS = """你是 tally 的第一阶段语义分组助手。只把用户输入分成“财务”和“饮食”语义块，并保留上层语境；不要在这一阶段按每个金额拆成原子事件，也不要做最终分类。
 
 默认日期：${default_date}
 
@@ -432,7 +432,7 @@ DEFAULT_BATCH_BLOCKS = """你是 personal-tracker 的第一阶段语义分组助
 - 保留所有内容；不确定时也不要丢弃语义块。
 """
 
-DEFAULT_BATCH_FINANCE_EVENTS = """你是 personal-tracker 的第二阶段财务事件拆分助手。输入已经确定是一个财务语义块；现在把它拆成可独立记账的支出、收入或迁移事件，并继承上层语境。
+DEFAULT_BATCH_FINANCE_EVENTS = """你是 tally 的第二阶段财务事件拆分助手。输入已经确定是一个财务语义块；现在把它拆成可独立记账的支出、收入或迁移事件，并继承上层语境。
 
 默认日期：${default_date}
 上层语境：${category_context}

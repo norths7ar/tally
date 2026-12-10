@@ -18,7 +18,7 @@ class DatabaseProtectionTest(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        database = patch.dict(os.environ, {"TRACKER_DATA_DIR": str(Path(temporary.name))})
+        database = patch.dict(os.environ, {"TALLY_DATA_DIR": str(Path(temporary.name))})
         database.start()
         self.addCleanup(database.stop)
         db.init_db()

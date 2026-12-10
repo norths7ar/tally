@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from backend.settings.store import decrypt_secret, read_settings, verify_password
 
-SESSION_COOKIE = "tracker_session"
+SESSION_COOKIE = "tally_session"
 
 DEFAULT_SESSION_SECONDS = 60 * 60 * 24 * 30
 
@@ -77,10 +77,10 @@ def session_is_valid(token: str | None, config: AuthConfig, *, now: int | None =
 
 
 def require_api_auth(
-    tracker_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+    tally_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> None:
     config = get_auth_config()
-    if config.enabled and not session_is_valid(tracker_session, config):
+    if config.enabled and not session_is_valid(tally_session, config):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required",

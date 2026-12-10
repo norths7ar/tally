@@ -1,1 +1,1 @@
-"""Independent lifecycle management for the local Tracker service."""
+"""Independent lifecycle management for the local Tally service."""

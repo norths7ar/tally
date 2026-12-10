@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
+import { readRenamedStorage } from "@/lib/renamed-storage";
 import { today } from "./entry-shared";
 
-const storageKey = "personal-tracker.capture-draft.v1";
+const storageKey = "tally.capture-draft.v1";
 type Submission = { text: string; date: string; key: string };
 type Draft = { text: string; date: string; dateCustomized: boolean; pending: Submission | null };
 type Snapshot = { draft: Draft; storageError: string | null };
@@ -12,7 +13,7 @@ function read(): Snapshot {
   const currentDay = today();
   const empty: Draft = { text: "", date: currentDay, dateCustomized: false, pending: null };
   try {
-    const raw = localStorage.getItem(storageKey);
+    const raw = readRenamedStorage(storageKey, "personal-tracker.capture-draft.v1");
     if (!raw) return { draft: empty, storageError: null };
     const saved = JSON.parse(raw) as Partial<Draft>;
     if (typeof saved.text !== "string" || typeof saved.date !== "string") throw new Error();

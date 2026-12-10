@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "PT · 求职跟随",
+  "name": "Tally · 求职跟随",
   "description": "跟随 BOSS 岗位、记录历史、手动分析，审阅确认后发送招呼语。",
   "version": "0.7.3",
   "permissions": ["scripting", "sidePanel", "storage", "clipboardWrite", "alarms"],

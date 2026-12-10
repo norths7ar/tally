@@ -1,6 +1,6 @@
 # 服务管理接口
 
-Personal Tracker 自己管理服务生命周期。外部管理软件通过仓库 `service/` 下的 Python 程序管理服务和诊断状态，通过 HTTP 接口做高频探测，无需直接操作进程、运行记录、锁或关闭凭据。当前实现面向 Windows，需要已准备好的 Python 3.14 项目虚拟环境与前端构建产物。
+Tally 自己管理服务生命周期。外部管理软件通过仓库 `service/` 下的 Python 程序管理服务和诊断状态，通过 HTTP 接口做高频探测，无需直接操作进程、运行记录、锁或关闭凭据。当前实现面向 Windows，需要已准备好的 Python 3.14 项目虚拟环境与前端构建产物。
 
 ## 调用
 
@@ -16,7 +16,7 @@ Personal Tracker 自己管理服务生命周期。外部管理软件通过仓库
 | `--port` | 默认 `18080`；管理同一实例时保持端口一致 |
 | `--json` | 生命周期动作的机器输出模式；status 可省略 |
 
-示例：`uv run python -m service start --data-path E:/Projects/personal-tracker/.tmp/20261031-preview --port 18185 --json`。指定数据目录仅用于实例管理与隔离验证，业务库始终为该目录下的 `tracker.db`，不是应用设置项。
+示例：`uv run python -m service start --data-path E:/Projects/tally/.tmp/20261031-preview --port 18185 --json`。指定数据目录仅用于实例管理与隔离验证，业务库始终为该目录下的 `tally.db`，不是应用设置项。
 
 ## 返回约定
 
@@ -49,16 +49,16 @@ Service Desk 可轮询 `GET http://127.0.0.1:<port>/health`，默认端口为 `1
 {
   "schema_version": 1,
   "ok": true,
-  "service": "tracker",
+  "service": "tally",
   "pid": 12345,
   "port": 18080,
   "detail": "运行中"
 }
 ```
 
-`pid` 是响应请求的服务进程 PID；`port` 是实际监听端口，使用自定义端口时会返回该端口。`detail` 是可选的展示文字。调用方应检查 `schema_version`、`ok` 和固定标识 `service: "tracker"`，不能仅凭端口可连接或 HTTP 200 判定为 Tracker。
+`pid` 是响应请求的服务进程 PID；`port` 是实际监听端口，使用自定义端口时会返回该端口。`detail` 是可选的展示文字。调用方应检查 `schema_version`、`ok` 和固定标识 `service: "tally"`，不能仅凭端口可连接或 HTTP 200 判定为 Tally。
 
-探测只确认 Tracker 的 HTTP 进程能响应，不检查数据库或外部依赖，也不写入探测访问日志。无法连接或未收到符合约定的健康响应时，可调用 `python -m service status` 确认实例状态和诊断原因。
+探测只确认 Tally 的 HTTP 进程能响应，不检查数据库或外部依赖，也不写入探测访问日志。无法连接或未收到符合约定的健康响应时，可调用 `python -m service status` 确认实例状态和诊断原因。
 
 ## 接入边界
 

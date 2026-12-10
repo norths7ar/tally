@@ -28,8 +28,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", required=True, type=int)
     options = parser.parse_args()
-    data = Path(os.environ["TRACKER_DATA_DIR"]).resolve()
-    token = os.environ.pop("TRACKER_CONTROL_TOKEN")
+    data = Path(os.environ["TALLY_DATA_DIR"]).resolve()
+    token = os.environ.pop("TALLY_CONTROL_TOKEN")
     instance = secrets.token_hex(16)
     # Import only after the instance environment is established. No production
     # database/configuration is opened by the manager or status queries.
@@ -55,9 +55,9 @@ def main() -> None:
     }
     runtime = data / "runtime"
     runtime.mkdir(parents=True, exist_ok=True)
-    pending = runtime / "personal-tracker.pending"
+    pending = runtime / "tally.pending"
     pending.write_text(json.dumps(state), encoding="utf-8")
-    state_path = runtime / "personal-tracker.json"
+    state_path = runtime / "tally.json"
     pending.replace(state_path)
 
     async def serve() -> None:

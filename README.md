@@ -1,4 +1,4 @@
-# Personal Tracker
+# Tally
 
 一个自用的记账、饮食记录、日记与求职工具。记录日常支出、饮食和生活片段，在桌面浏览器集中整理。
 
@@ -49,11 +49,11 @@ uv run python -m service start
 
 服务管理程序支持 `start`、`stop`、`restart`、`status`。生命周期由本项目管理，外部管理软件只调用[服务接口](docs/service-management.md)，不直接控制进程或内部运行文件。没有登录自启或定时备份任务。更新依赖后同步环境，前端更新后重新构建，再按需重启。
 
-日常记录与账目保存在 `data/tracker.db`；求职档案、岗位、遇到记录、分析和追问保存在独立的 `data/jobs.db`，首次启动新版时自动创建。备份时停止服务并保存整个 `data` 目录，尤其应配套保留 `settings.db` 与 `.key`；密钥丢失不能解密已有凭据。恢复前另存当前数据，使用配套备份恢复，不用新密钥覆盖旧密钥。业务库快照可运行 `uv run python -m scripts.backup_sqlite`，默认备份 `tracker.db` 和已创建的 `jobs.db`，保存到实例目录的 `backups/rolling`；两库分别使用 `tracker-*`、`jobs-*` 文件名并各自保留最近 30 份（`--keep` 可调整）。`--source` 可指定只备份一个库。这些业务库快照不包含设置与密钥。需要长期保留的历史备份放在 `data/backups/archive`，不参与滚动清理。
+日常记录与账目保存在 `data/tally.db`；求职档案、岗位、遇到记录、分析和追问保存在独立的 `data/jobs.db`，首次启动新版时自动创建。备份时停止服务并保存整个 `data` 目录，尤其应配套保留 `settings.db` 与 `.key`；密钥丢失不能解密已有凭据。恢复前另存当前数据，使用配套备份恢复，不用新密钥覆盖旧密钥。业务库快照可运行 `uv run python -m scripts.backup_sqlite`，默认备份 `tally.db` 和已创建的 `jobs.db`，保存到实例目录的 `backups/rolling`；两库分别使用 `tally-*`、`jobs-*` 文件名并各自保留最近 30 份（`--keep` 可调整）。`--source` 可指定只备份一个库。这些业务库快照不包含设置与密钥。需要长期保留的历史备份放在 `data/backups/archive`，不参与滚动清理。
 
 ## 开发
 
-开发时先停止占用端口的后台实例，再分别运行 `uv run uvicorn backend.app:app --host 127.0.0.1 --port 18080 --reload` 和 `pnpm --dir frontend dev`。隔离验证可用服务管理程序的 `--data-path` 和 `--port` 指定独立实例；直接运行后端时使用 `TRACKER_DATA_DIR`，前端开发代理可通过 `VITE_API_PROXY` 指向隔离端口。这些是实例启动参数，不是页面中的数据位置设置。
+开发时先停止占用端口的后台实例，再分别运行 `uv run uvicorn backend.app:app --host 127.0.0.1 --port 18080 --reload` 和 `pnpm --dir frontend dev`。隔离验证可用服务管理程序的 `--data-path` 和 `--port` 指定独立实例；直接运行后端时使用 `TALLY_DATA_DIR`，前端开发代理可通过 `VITE_API_PROXY` 指向隔离端口。这些是实例启动参数，不是页面中的数据位置设置。
 
 `pnpm --dir frontend generate:api` 离线生成 API 类型，不启动服务或初始化数据。Python 使用 Ruff（行宽 100），执行 `uv run ruff check .` 和 `uv run ruff format --check .`；前端使用 ESLint、Prettier 和 tsc，分别提供 `lint`、`format:check`、`type-check` 命令。`uv run python -m unittest discover -s tests -v` 检查数据库写入、关联一致性、备份与开销统计；`pnpm --dir frontend test` 检查净支出及累计走势计算。
 

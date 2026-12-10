@@ -15,7 +15,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--source",
         type=Path,
-        help="Back up only this database; defaults to tracker.db and jobs.db.",
+        help="Back up only this database; defaults to tally.db and jobs.db.",
     )
     parser.add_argument(
         "--destination-dir", type=Path, default=data_directory() / "backups" / "rolling"
