@@ -9,6 +9,13 @@ export interface PanelState {
   result?: VisitResult;
   error: string;
   pending: number;
+  failedVisits?: Array<{
+    requestId: string;
+    role: string;
+    company: string;
+    observedAt: string;
+    error: string;
+  }>;
   analysisBusy: boolean;
   analysisError: string;
   analysisJobId?: number;
@@ -16,6 +23,7 @@ export interface PanelState {
   events: Array<{ at: string; message: string }>;
 }
 export type PanelCommand =
+  | { type: "retry-visit" | "discard-visit"; tabId: number; requestId: string }
   | { type: "attach" | "state" | "retry" | "refresh"; tabId: number }
   | { type: "analyze"; tabId: number; jobId: number }
   | {

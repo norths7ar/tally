@@ -1,6 +1,13 @@
 import "./sidebar.js";
 import { normalizeSalary } from "./salary.js";
-import { localOrigin, request, type Job, type Visit, type VisitResult } from "./api.js";
+import {
+  localOrigin,
+  request,
+  RequestError,
+  type Job,
+  type Visit,
+  type VisitResult,
+} from "./api.js";
 import type { PageMessage, PanelCommand, PanelState, Reply } from "./contracts.js";
 import { extractJob } from "./extract.js";
 import { textKey } from "./snapshot.js";
@@ -23,6 +30,7 @@ interface QueuedVisit {
   tabId: number;
   origin: string;
   visit: Visit;
+  failure?: string;
 }
 interface Stored {
   origin: string;
@@ -69,7 +77,20 @@ function tabState(tabId: number): TabState {
   state.enabled = stored.enabled;
   state.origin = stored.origin;
   state.delivery = deliveries.latest;
-  state.pending = stored.queue.filter((item) => item.tabId === tabId).length;
+  state.pending = stored.queue.filter((item) => item.tabId === tabId && !item.failure).length;
+  state.failedVisits = stored.queue.flatMap((item) =>
+    item.failure
+      ? [
+          {
+            requestId: item.visit.request_id,
+            role: item.visit.role,
+            company: item.visit.company,
+            observedAt: item.visit.observed_at,
+            error: item.failure,
+          },
+        ]
+      : [],
+  );
   const job = state.result?.job;
   const operation = job ? analyses[jobKey(state.origin, job.id)] : undefined;
   state.analysisJobId = operation?.jobId;
@@ -132,7 +153,7 @@ async function flush() {
   draining = true;
   try {
     while (true) {
-      const item = await serial(async () => stored.queue[0]);
+      const item = await serial(async () => stored.queue.find((entry) => !entry.failure));
       if (!item) break;
       try {
         const value = await request<VisitResult>(
@@ -153,13 +174,16 @@ async function flush() {
           await persist();
         });
       } catch (error) {
+        const permanent = error instanceof RequestError && error.permanent;
         await serial(async () => {
           const state = tabState(item.tabId);
-          state.error = errorText(error);
-          event(state, `保存待重试：${state.error}`);
+          const message = errorText(error);
+          if (permanent) item.failure = message;
+          if (state.viewId === item.visit.request_id) state.error = message;
+          event(state, `${permanent ? "保存失败，需手动处理" : "保存待重试"}：${message}`);
           await persist();
         });
-        break;
+        if (!permanent) break;
       }
     }
   } finally {
@@ -415,7 +439,8 @@ async function handle(
             },
           });
           event(state, `看见岗位：${job.title}`);
-        } else if (!state.pending) state.error = "";
+        } else if (!stored.queue.some((item) => item.visit.request_id === state.viewId))
+          state.error = "";
         break;
       }
       case "toggle":
@@ -465,11 +490,30 @@ async function handle(
       case "retry":
         state.error = "";
         break;
+      case "retry-visit":
+      case "discard-visit": {
+        const item = stored.queue.find((entry) => entry.visit.request_id === message.requestId);
+        if (!item?.failure) throw new Error("该失败记录已处理，请刷新侧栏。");
+        if (message.type === "retry-visit") delete item.failure;
+        else stored.queue = stored.queue.filter((entry) => entry !== item);
+        const sourceState = tabs[item.tabId];
+        if (sourceState?.viewId === item.visit.request_id) sourceState.error = "";
+        event(
+          state,
+          `${message.type === "retry-visit" ? "重新保存" : "已丢弃未保存记录"}：${item.visit.role}`,
+        );
+        break;
+      }
     }
     await persist();
     return { ok: true as const, state: tabState(tabId) };
   });
-  if (message.type === "observation" || message.type === "retry" || message.type === "configure")
+  if (
+    message.type === "observation" ||
+    message.type === "retry" ||
+    message.type === "retry-visit" ||
+    message.type === "configure"
+  )
     void flush();
   return response;
 }

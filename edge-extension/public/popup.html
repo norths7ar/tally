@@ -14,6 +14,16 @@
         <p id="save-status"></p>
         <button id="retry" class="quiet">重试保存</button>
       </div>
+      <section id="failed-visits" class="notice" aria-label="未保存的浏览记录" hidden>
+        <details>
+          <summary id="failed-visits-summary"></summary>
+          <p>
+            这些记录已暂停自动重试，不影响其他记录保存。修复问题后可逐条重试；丢弃只移除本机待保存记录。
+          </p>
+          <div id="failed-visits-list"></div>
+        </details>
+        <p id="queue-feedback" class="local-feedback" role="status" hidden></p>
+      </section>
       <section id="delivery" class="delivery" aria-label="发送进度" hidden>
         <div class="delivery-header">
           <h2 id="delivery-heading"></h2>

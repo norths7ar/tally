@@ -3,6 +3,19 @@ export type Visit = components["schemas"]["BrowserVisitCreate"];
 export type VisitResult = components["schemas"]["BrowserVisitResult"];
 export type Job = components["schemas"]["JobDetail"];
 
+export class RequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+
+  get permanent() {
+    return [400, 409, 413, 415, 422].includes(this.status);
+  }
+}
+
 export function localOrigin(value: string): string {
   const url = new URL(value);
   if (
@@ -38,19 +51,26 @@ export async function request<T>(
     throw new Error(`无法连接 ${base} 或请求超时，请确认 Tally 服务正在运行。`);
   }
   if (response.status === 401)
-    throw new Error("Tally 已启用密码保护；当前扩展尚未支持认证连接，不会保存或传送密码。");
+    throw new RequestError(
+      "Tally 已启用密码保护；当前扩展尚未支持认证连接，不会保存或传送密码。",
+      401,
+    );
   if (response.status === 403)
-    throw new Error("Tally 拒绝扩展写入，请确认后端已更新并通过 Service Desk 重启。");
-  if (response.status === 404) throw new Error("Tally 接口尚未就绪，请确认地址及后端版本。");
+    throw new RequestError("Tally 拒绝扩展写入，请确认后端已更新并通过 Service Desk 重启。", 403);
+  if (response.status === 404)
+    throw new RequestError("Tally 接口尚未就绪，请确认地址及后端版本。", 404);
   let data: unknown;
   try {
     data = await response.json();
   } catch {
-    throw new Error("服务未返回 Tally JSON 数据，请确认连接地址。");
+    throw new RequestError("服务未返回 Tally JSON 数据，请确认连接地址。", response.status);
   }
   if (!response.ok) {
     const detail = data && typeof data === "object" && "detail" in data ? data.detail : undefined;
-    throw new Error(typeof detail === "string" ? detail : `Tally 请求失败（${response.status}）`);
+    throw new RequestError(
+      typeof detail === "string" ? detail : `Tally 请求失败（${response.status}）`,
+      response.status,
+    );
   }
   return data as T;
 }

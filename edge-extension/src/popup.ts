@@ -185,6 +185,32 @@ function renderField(value: PanelState, field: EditField) {
   button(`${field}-retry`).disabled = draft?.saving !== undefined;
 }
 function render(value: PanelState) {
+  const failedVisits = value.failedVisits ?? [];
+  el("failed-visits").hidden = !failedVisits.length;
+  el("failed-visits-summary").textContent = `${failedVisits.length} 条浏览记录未保存，需处理`;
+  el("failed-visits-list").replaceChildren();
+  for (const failed of failedVisits) {
+    const item = document.createElement("div");
+    item.className = "related-job";
+    const title = document.createElement("strong");
+    title.textContent = `${failed.role} · ${failed.company}`;
+    const detail = document.createElement("p");
+    detail.textContent = `${date(failed.observedAt)} · ${failed.error}`;
+    item.append(title, detail);
+    for (const [type, label] of [
+      ["retry-visit", "重试保存"],
+      ["discard-visit", "丢弃记录"],
+    ] as const) {
+      const control = document.createElement("button");
+      control.textContent = label;
+      control.className = "quiet";
+      control.dataset.requestId = failed.requestId;
+      control.dataset.command = type;
+      control.disabled = pendingActions.has(`queue:${failed.requestId}`);
+      item.append(control);
+    }
+    el("failed-visits-list").append(item);
+  }
   const snapshot = supportedPage ? value.snapshot : undefined;
   const job = supportedPage ? value.result?.job : undefined;
   const identity = `${targetTab}:${value.origin}:${snapshot?.jobUrl ?? ""}`;
@@ -360,6 +386,38 @@ function render(value: PanelState) {
   button("undo-decision").disabled = savingStatus;
   renderNotes(value);
 }
+
+el("failed-visits-list").addEventListener("click", (event) => {
+  const control = event.target;
+  if (!(control instanceof HTMLButtonElement)) return;
+  const requestId = control.dataset.requestId;
+  const type = control.dataset.command;
+  if (!requestId || (type !== "retry-visit" && type !== "discard-visit")) return;
+  const failed = current?.failedVisits?.find((item) => item.requestId === requestId);
+  if (!failed || pendingActions.has(`queue:${requestId}`)) return;
+  if (
+    type === "discard-visit" &&
+    !window.confirm(
+      `丢弃「${failed.role} · ${failed.company}」的这条未保存浏览记录？此操作无法撤销。`,
+    )
+  )
+    return;
+  pendingActions.add(`queue:${requestId}`);
+  messageAt("queue-feedback", "");
+  if (current) render(current);
+  void command(type, { requestId })
+    .catch((error: unknown) => {
+      messageAt(
+        "queue-feedback",
+        error instanceof Error ? error.message : "操作失败，请重试。",
+        true,
+      );
+    })
+    .finally(() => {
+      pendingActions.delete(`queue:${requestId}`);
+      if (current) render(current);
+    });
+});
 
 function action(id: string, work: () => Promise<string | void>, feedbackId = "feedback") {
   button(id).addEventListener("click", () => {
@@ -819,6 +877,7 @@ async function selectTab(tabId: number) {
   renderedJob = "";
   el("result").hidden = true;
   el("save-notice").hidden = true;
+  el("failed-visits").hidden = true;
   el("delivery").hidden = true;
   el("tally-job").hidden = true;
   el("source-details").hidden = true;
