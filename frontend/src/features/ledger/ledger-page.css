@@ -232,9 +232,6 @@
 .ledger-error {
   color: var(--red-11);
 }
-.ledger-tabs {
-  width: min(100%, 320px);
-}
 
 .ledger-export {
   display: flex;

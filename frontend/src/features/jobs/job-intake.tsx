@@ -13,6 +13,7 @@ import {
 import { DateInput } from "@/components/ui/date-input";
 import { JobDetailPanel } from "./job-detail";
 import { JobError, JobField, JobMatchBadge } from "./job-fields";
+import { useJobDetail } from "./use-job-detail";
 import {
   createComposeDraft,
   DEFAULT_PLATFORM,
@@ -72,16 +73,7 @@ export function JobEvaluateWorkspace({
   const greeting = draft.greetingOverride ?? draft.platform === DEFAULT_PLATFORM;
   const missingResume = profileQuery.isSuccess && !profileQuery.data.resume_text.trim();
 
-  const detail = useQuery({
-    queryKey: ["jobs", "detail", evaluatedJobId],
-    queryFn: () => (evaluatedJobId === null ? null : jobsApi.detail(evaluatedJobId)),
-    enabled: evaluatedJobId !== null,
-    refetchInterval: ({ state: { data } }) =>
-      data?.analysis_status === "pending" ||
-      data?.unfinished_questions.some((item) => item.status === "pending")
-        ? JOB_POLL_INTERVAL
-        : false,
-  });
+  const detail = useJobDetail(evaluatedJobId);
 
   const evaluate = useMutation({
     mutationFn: async (body: IntakeCreate) => {

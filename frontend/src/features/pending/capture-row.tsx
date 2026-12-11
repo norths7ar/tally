@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, type CaptureItem } from "@/api/client";
 import { invalidateCapture } from "@/api/invalidate";
 import { Button } from "@/components/ui/button";
-import { Feedback } from "@/features/record/entry-shared";
+import { Feedback } from "@/components/form-fields";
 import { CaptureEditor } from "./capture-editor";
 
 export function CaptureRow({ item }: { item: CaptureItem }) {

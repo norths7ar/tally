@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/api/client";
-import { Feedback, Field, selectClass } from "@/features/record/entry-shared";
+import { Feedback, Field, selectClass } from "@/components/form-fields";
 import { type Basis, type Granularity } from "./utils";
 import { Segmented } from "./fields";
 import { AnalysisContent } from "./analysis-content";

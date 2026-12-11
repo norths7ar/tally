@@ -3,10 +3,6 @@
   gap: var(--space-3);
 }
 
-.jobs-tabs {
-  width: min(100%, 420px);
-}
-
 .jobs-section-head,
 .jobs-eval-result-bar {
   display: flex;

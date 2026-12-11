@@ -1,4 +1,4 @@
-import { Feedback } from "@/features/record/entry-shared";
+import { Feedback } from "@/components/form-fields";
 import { CaptureRow } from "./capture-row";
 import { LedgerPending } from "./ledger-pending";
 import { useCapturePending } from "./use-capture-pending";

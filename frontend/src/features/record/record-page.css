@@ -1,74 +1,3 @@
-@media (min-width: 1024px) {
-  .summary-with-reminders {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.reminder-panel {
-  border-radius: var(--radius-3);
-  border: 1px solid var(--gray-6);
-  background-color: var(--gray-2);
-  padding: var(--space-4);
-}
-
-.reminder-title {
-  font-weight: 500;
-  color: var(--gray-12);
-}
-
-.reminder-list {
-  margin-top: var(--space-2);
-  font-size: var(--font-size-2, 0.875rem);
-  line-height: 1.25rem;
-  color: var(--gray-12);
-}
-
-.reminder-list > :not([hidden]) ~ :not([hidden]) {
-  margin-top: var(--space-1);
-}
-
-.reminder-links {
-  margin-top: var(--space-3);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  font-size: var(--font-size-2, 0.875rem);
-  line-height: 1.25rem;
-  font-weight: 500;
-}
-
-.today-expense {
-  margin-top: var(--space-2);
-  font-size: var(--font-size-2, 0.875rem);
-  line-height: 1.25rem;
-  color: var(--gray-11);
-}
-
-.today-meals {
-  margin-top: var(--space-2);
-  font-size: var(--font-size-2, 0.875rem);
-  line-height: 1.25rem;
-  color: var(--gray-11);
-}
-
-.today-meals > :not([hidden]) ~ :not([hidden]) {
-  margin-top: var(--space-1);
-}
-
-.today-meal-time {
-  font-weight: 500;
-  color: var(--gray-12);
-}
-
-.home-summary {
-  display: grid;
-  gap: var(--space-3);
-}
-.reminder-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
 .record-heading {
   display: flex;
   align-items: center;
@@ -82,55 +11,6 @@
   line-height: 1.35;
   letter-spacing: 0.04em;
   color: var(--brand-ink);
-}
-
-.record-emblem {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border: 1px solid #b9b9b9;
-  border-radius: 50% 50% 42% 50%;
-  background: #eeeeee;
-  color: #787878;
-  transform: rotate(-8deg);
-}
-
-.record-tabs.page-tabs {
-  gap: 4px;
-  width: fit-content;
-  max-width: 100%;
-  padding: 5px;
-  border: 1px solid #e1e1e1;
-  border-radius: 14px;
-  background: #ececec;
-}
-
-.record-tabs .page-tab {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  padding: 9px 18px;
-  border-radius: 10px;
-  color: #717171;
-  transition:
-    color 160ms,
-    background 160ms,
-    box-shadow 160ms;
-}
-
-.record-tabs .page-tab:hover {
-  color: #4d4d4d;
-  background: #f7f7f7;
-}
-
-.record-tabs .page-tab-selected,
-.record-tabs .page-tab-selected:hover {
-  color: #ffffff;
-  background: #4d4d4d;
-  box-shadow: 0 3px 8px #4d4d4d24;
 }
 
 .record-composer.content-panel {
@@ -239,61 +119,46 @@
   padding: 24px;
 }
 
-.record-page .home-summary {
-  padding-top: 12px;
-}
-
-.record-page .today-expense {
-  color: #4d4d4d;
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 1.5;
-  font-variant-numeric: tabular-nums;
-}
-
 @media (max-width: 639px) {
-  .record-tabs.page-tabs {
-    width: 100%;
-    gap: 3px;
-  }
-
-  .record-tabs .page-tab {
-    flex: 1;
-    gap: 6px;
-    padding: 10px 8px;
-    font-size: 12px;
-  }
-
-  .record-tabs .page-tab svg {
-    width: 15px;
-  }
-
   .record-composer.content-panel {
     padding: 18px;
   }
 }
 
-.manual-entry {
-  border-top: 1px solid var(--gray-5);
-  padding-top: var(--space-3);
+.record-heading {
+  gap: var(--space-5);
+  align-items: flex-start;
 }
-.manual-entry > summary {
-  cursor: pointer;
+.home-statistics {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--font-size-2);
   color: var(--gray-11);
-  padding: var(--space-2) 0;
 }
-.manual-entry > summary .help-text {
-  margin-left: var(--space-2);
+.home-statistic-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
 }
-.manual-entry .record-tabs {
-  margin-block: var(--space-3);
+.home-statistic-line strong {
+  color: var(--gray-12);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
-.manual-fields {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
+.home-statistic-total {
+  border-left: 1px solid var(--gray-6);
+  padding-left: var(--space-3);
 }
-.manual-fields > :not([hidden]) ~ :not([hidden]) {
-  margin-top: var(--space-4);
+.home-plans {
+  padding-top: var(--space-5);
+}
+@media (max-width: 639px) {
+  .record-heading {
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .home-statistics {
+    align-self: stretch;
+  }
 }

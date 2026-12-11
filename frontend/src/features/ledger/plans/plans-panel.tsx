@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Feedback } from "@/features/record/entry-shared";
+import { Feedback } from "@/components/form-fields";
 import { ExpectedForm } from "./expected-form";
 import { ExpectedTable } from "./expected-table";
 import type { ExpectedAction } from "./utils";
@@ -16,7 +16,7 @@ export function PlansPanel() {
   return (
     <div className="page-stack">
       <div className="plans-toolbar">
-        <p className="muted-text">一次性计划和周期付款都在这里管理，确认后才记入流水。</p>
+        <h2 className="section-title">付款计划</h2>
         <Button onClick={() => setAction({ mode: "create" })}>
           <Plus size={16} />
           新增付款计划

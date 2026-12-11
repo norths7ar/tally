@@ -3,7 +3,7 @@ import { Check, Pencil, Trash2 } from "lucide-react";
 import { api, type ExpectedRecord } from "@/api/client";
 import { invalidateFinance } from "@/api/invalidate";
 import { Button } from "@/components/ui/button";
-import { Feedback } from "@/features/record/entry-shared";
+import { Feedback } from "@/components/form-fields";
 import { formatMoney } from "../utils";
 import { categoryLabel, coverageDurationLabel, type ExpectedAction } from "./utils";
 import { StateBadge } from "./fields";

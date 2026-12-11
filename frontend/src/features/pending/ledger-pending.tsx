@@ -7,7 +7,7 @@ import { api, type Transaction, type TransactionUpdate } from "@/api/client";
 import { invalidateFinance } from "@/api/invalidate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Feedback, Field, selectClass, textareaClass } from "@/features/record/entry-shared";
+import { Feedback, Field, selectClass, textareaClass } from "@/components/form-fields";
 import { Checkbox } from "@radix-ui/themes";
 
 const pendingCategory = "待分类";

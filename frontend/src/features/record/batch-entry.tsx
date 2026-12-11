@@ -2,12 +2,11 @@ import { TextArea } from "@radix-ui/themes";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { api } from "@/api/client";
 import { invalidateCapture } from "@/api/invalidate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Feedback, Field, textareaClass } from "./entry-shared";
+import { Feedback, Field, textareaClass } from "@/components/form-fields";
 import {
   beginCaptureSubmission,
   completeCaptureSubmission,
@@ -95,11 +94,6 @@ export function BatchEntry() {
         </Button>
       </div>
       <Feedback message={message} error={submit.error} />
-      {message && (
-        <Link className="reminder-link" to="/pending">
-          查看待处理 <ArrowRight size={14} />
-        </Link>
-      )}
     </form>
   );
 }

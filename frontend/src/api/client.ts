@@ -2,10 +2,6 @@ import type { components } from "./schema";
 
 export type Transaction = components["schemas"]["TransactionResponse"];
 export type TransactionUpdate = components["schemas"]["TransactionUpdate"];
-export type TransactionPreparation = components["schemas"]["TransactionPreparationResponse"];
-export type TransactionCreate = components["schemas"]["TransactionCreateRequest"];
-export type MealPreparation = components["schemas"]["MealPreparationResponse"];
-export type MealCreate = components["schemas"]["MealCreateRequest"];
 export type BatchRecord = components["schemas"]["BatchRecord"];
 export type CaptureItem = components["schemas"]["CaptureItem"];
 export type CapturePending = components["schemas"]["PendingCaptureResponse"];
@@ -13,7 +9,6 @@ export type CaptureSuggestion = components["schemas"]["CaptureSuggestion"];
 export type Meal = components["schemas"]["MealResponse"];
 export type MealUpdate = components["schemas"]["MealUpdate"];
 export type MealBulkChanges = Partial<Pick<MealUpdate, "date" | "time" | "meal_type" | "notes">>;
-export type DietStats = components["schemas"]["DietStatsResponse"];
 export type ExpenseAnalysis = components["schemas"]["ExpenseAnalysisResponse"];
 export type MonthBudget = components["schemas"]["MonthBudget"];
 export type MonthBudgetUpdate = components["schemas"]["MonthBudgetUpdate"];
@@ -130,28 +125,6 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ ids, ...changes }),
     }),
-  prepareTransaction: (type: TransactionCreate["type"], description: string) =>
-    request<TransactionPreparation>("/api/capture/transactions/prepare", {
-      method: "POST",
-      body: JSON.stringify({ type, description }),
-    }),
-  createTransaction: (entry: TransactionCreate, idempotencyKey: string) =>
-    request<{ id: number; duplicate: boolean }>("/api/capture/transactions", {
-      method: "POST",
-      headers: { "Idempotency-Key": idempotencyKey },
-      body: JSON.stringify(entry),
-    }),
-  prepareMeal: (description: string, time: string | null) =>
-    request<MealPreparation>("/api/capture/meals/prepare", {
-      method: "POST",
-      body: JSON.stringify({ description, time }),
-    }),
-  createMeal: (entry: MealCreate, idempotencyKey: string) =>
-    request<{ id: number; duplicate: boolean }>("/api/capture/meals", {
-      method: "POST",
-      headers: { "Idempotency-Key": idempotencyKey },
-      body: JSON.stringify(entry),
-    }),
   meals: () => request<Meal[]>("/api/diet/meals"),
   updateMeal: (id: number, entry: MealUpdate) =>
     request<Meal>(`/api/diet/meals/${id}`, {
@@ -169,13 +142,6 @@ export const api = {
       body: JSON.stringify({ ids }),
     }),
   deleteMeal: (id: number) => request<void>(`/api/diet/meals/${id}`, { method: "DELETE" }),
-  dietStats: (startDate: string, endDate: string) => {
-    const query = new URLSearchParams({
-      start_date: startDate,
-      end_date: endDate,
-    });
-    return request<DietStats>(`/api/diet/stats?${query}`);
-  },
   expenseAnalysis: (
     granularity: "month" | "year",
     period: string | null,
@@ -212,7 +178,7 @@ export const api = {
     request<void>(`/api/ledger/plans/${record.source}/${record.id}`, {
       method: "DELETE",
     }),
-  homeSummary: () => request<HomeSummary>("/api/capture/home"),
+  homeSummary: () => request<HomeSummary>("/api/home/summary"),
 };
 
 export type Settings = components["schemas"]["SettingsResponse"];

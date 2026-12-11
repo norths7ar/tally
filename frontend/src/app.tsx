@@ -12,11 +12,6 @@ const LedgerPage = lazy(() =>
     default: module.LedgerPage,
   })),
 );
-const NotesPage = lazy(() =>
-  import("@/features/notes/notes-page").then((module) => ({
-    default: module.NotesPage,
-  })),
-);
 const RecordPage = lazy(() =>
   import("@/features/record/record-page").then((module) => ({
     default: module.RecordPage,
@@ -74,10 +69,10 @@ export function App() {
         <Routes>
           <Route path="/record" element={<RecordPage />} />
           <Route path="/pending" element={<PendingPage />} />
-          <Route path="/notes" element={<NotesPage />} />
           <Route path="/ledger" element={<LedgerPage />} />
+          <Route path="/plans" element={<Navigate to="/record" replace />} />
           <Route path="/diet" element={<DietPage />} />
-          <Route path="/jobs" element={<JobsPage />} />
+          <Route path="/jobs/:view?" element={<JobsPage />} />
           <Route path="/analysis" element={<AnalysisPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/record" replace />} />

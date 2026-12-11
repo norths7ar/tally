@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FoodFields } from "@/features/diet/food-fields";
 import { MealTypeInput } from "@/features/diet/meal-type-input";
-import { Feedback, Field, selectClass, textareaClass } from "@/features/record/entry-shared";
+import { Feedback, Field, selectClass, textareaClass } from "@/components/form-fields";
 
 export function CaptureEditor({ item }: { item: CaptureItem }) {
   const client = useQueryClient();

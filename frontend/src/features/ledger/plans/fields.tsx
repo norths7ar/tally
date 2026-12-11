@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { Field, selectClass } from "@/features/record/entry-shared";
+import { Field, selectClass } from "@/components/form-fields";
 
 export function CategoryFields({
   categories,

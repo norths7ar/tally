@@ -1,8 +1,5 @@
-import "@/features/record/entry-shared.css";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-
-export const today = () => new Intl.DateTimeFormat("en-CA").format(new Date());
 
 export const selectClass = "form-select";
 

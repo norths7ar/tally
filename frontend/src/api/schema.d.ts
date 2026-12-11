@@ -157,23 +157,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/diet/stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Diet Stats */
-        get: operations["diet_stats_api_diet_stats_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/diet/meals/bulk-update": {
         parameters: {
             query?: never;
@@ -432,59 +415,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Notes */
-        get: operations["list_notes_api_notes_get"];
-        put?: never;
-        /** Create Note */
-        post: operations["create_note_api_notes_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/notes/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Export Notes */
-        get: operations["export_notes_api_notes_export_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/notes/{note_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete Note */
-        delete: operations["delete_note_api_notes__note_id__delete"];
-        options?: never;
-        head?: never;
-        /** Update Note */
-        patch: operations["update_note_api_notes__note_id__patch"];
-        trace?: never;
-    };
     "/api/capture/submissions": {
         parameters: {
             query?: never;
@@ -605,109 +535,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/capture/transactions/prepare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Prepare Transaction */
-        post: operations["prepare_transaction_api_capture_transactions_prepare_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/capture/transactions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create Transaction */
-        post: operations["create_transaction_api_capture_transactions_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/capture/meals/prepare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Prepare Meal */
-        post: operations["prepare_meal_api_capture_meals_prepare_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/capture/meals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create Meal */
-        post: operations["create_meal_api_capture_meals_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/capture/batch/prepare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Prepare Batch */
-        post: operations["prepare_batch_api_capture_batch_prepare_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/capture/batch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Save Batch */
-        post: operations["save_batch_api_capture_batch_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/capture/home": {
+    "/api/home/summary": {
         parameters: {
             query?: never;
             header?: never;
@@ -715,7 +543,7 @@ export interface paths {
             cookie?: never;
         };
         /** Home Summary */
-        get: operations["home_summary_api_capture_home_get"];
+        get: operations["home_summary_api_home_summary_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1056,36 +884,6 @@ export interface components {
             /** Authenticated */
             authenticated: boolean;
         };
-        /** BatchDiagnostics */
-        BatchDiagnostics: {
-            /** Rejected Records */
-            rejected_records?: {
-                [key: string]: unknown;
-            }[];
-            /**
-             * Reasoning
-             * @default
-             */
-            reasoning: string;
-        };
-        /** BatchPrepareRequest */
-        BatchPrepareRequest: {
-            /** Text */
-            text: string;
-            /**
-             * Default Date
-             * Format: date
-             */
-            default_date: string;
-        };
-        /** BatchPrepareResponse */
-        BatchPrepareResponse: {
-            /** Status */
-            status: string;
-            /** Records */
-            records: components["schemas"]["BatchRecord"][];
-            diagnostics: components["schemas"]["BatchDiagnostics"];
-        };
         /** BatchRecord */
         BatchRecord: {
             /**
@@ -1138,20 +936,6 @@ export interface components {
              * @default
              */
             reasoning: string;
-        };
-        /** BatchSaveRequest */
-        BatchSaveRequest: {
-            /** Submission Id */
-            submission_id: string;
-            /** Records */
-            records: components["schemas"]["BatchRecord"][];
-        };
-        /** BatchSaveResponse */
-        BatchSaveResponse: {
-            /** Saved Count */
-            saved_count: number;
-            /** Duplicate */
-            duplicate: boolean;
         };
         /** BreakdownItem */
         BreakdownItem: {
@@ -1341,15 +1125,6 @@ export interface components {
             /** Count */
             count: number;
         };
-        /** ClassificationCandidate */
-        ClassificationCandidate: {
-            /** Category */
-            category: string;
-            /** Subcategory */
-            subcategory: string;
-            /** Confidence */
-            confidence: number;
-        };
         /** ConfirmExpected */
         ConfirmExpected: {
             /** Description */
@@ -1373,30 +1148,6 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** CountByDate */
-        CountByDate: {
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /** Count */
-            count: number;
-        };
-        /** CountByFood */
-        CountByFood: {
-            /** Food Name */
-            food_name: string;
-            /** Count */
-            count: number;
-        };
-        /** CountByIngredient */
-        CountByIngredient: {
-            /** Ingredient Name */
-            ingredient_name: string;
-            /** Count */
-            count: number;
-        };
         /** CreateResponse */
         CreateResponse: {
             /** Id */
@@ -1419,19 +1170,6 @@ export interface components {
             income: number;
             /** Expense */
             expense: number;
-        };
-        /** DietStatsResponse */
-        DietStatsResponse: {
-            /** Meal Times */
-            meal_times: components["schemas"]["MealTimePoint"][];
-            /** Food Freq */
-            food_freq: components["schemas"]["CountByFood"][];
-            /** Ingredient Freq */
-            ingredient_freq: components["schemas"]["CountByIngredient"][];
-            /** Ingredient Record Count */
-            ingredient_record_count: number;
-            /** Daily Meals */
-            daily_meals: components["schemas"]["CountByDate"][];
         };
         /** DocxPreview */
         DocxPreview: {
@@ -1499,19 +1237,6 @@ export interface components {
              * @default
              */
             notes: string;
-        };
-        /** EventDateRange */
-        EventDateRange: {
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date: string;
-            /**
-             * End Date
-             * Format: date
-             */
-            end_date: string;
         };
         /** ExpectedRecord */
         ExpectedRecord: {
@@ -1617,8 +1342,6 @@ export interface components {
              * @default
              */
             quantity: string;
-            /** Ingredients */
-            ingredients?: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1627,14 +1350,14 @@ export interface components {
         };
         /** HomeSummary */
         HomeSummary: {
-            /** Reminders */
-            reminders: components["schemas"]["Reminder"][];
-            /** Pending Count */
-            pending_count: number;
             /** Today Expense */
             today_expense: number;
-            /** Today Meals */
-            today_meals: components["schemas"]["TodayMeal"][];
+            /** Month Expense */
+            month_expense: number;
+            /** Today Applications */
+            today_applications: number;
+            /** Total Applications */
+            total_applications: number;
         };
         /** Intake */
         Intake: {
@@ -1900,49 +1623,6 @@ export interface components {
             /** Password */
             password: string;
         };
-        /** MealCreateRequest */
-        MealCreateRequest: {
-            /**
-             * Date
-             * Format: date
-             */
-            date?: string;
-            /** Time */
-            time?: string | null;
-            /** Meal Type */
-            meal_type?: string | null;
-            /** Description */
-            description: string;
-            /** Notes */
-            notes?: string | null;
-            /** Confidence */
-            confidence?: number | null;
-            /** Foods */
-            foods?: components["schemas"]["FoodInput"][];
-        };
-        /** MealPreparationRequest */
-        MealPreparationRequest: {
-            /** Description */
-            description: string;
-            /** Time */
-            time?: string | null;
-        };
-        /** MealPreparationResponse */
-        MealPreparationResponse: {
-            /** Status */
-            status: string;
-            /** Meal Type */
-            meal_type?: string | null;
-            /** Foods */
-            foods: components["schemas"]["FoodInput"][];
-            /** Confidence */
-            confidence: number;
-            /**
-             * Reasoning
-             * @default
-             */
-            reasoning: string;
-        };
         /** MealResponse */
         MealResponse: {
             /** Id */
@@ -1966,16 +1646,6 @@ export interface components {
             created_at?: string | null;
             /** Foods */
             foods: components["schemas"]["FoodInput"][];
-        };
-        /** MealTimePoint */
-        MealTimePoint: {
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /** Time */
-            time: string;
         };
         /** MealUpdate */
         MealUpdate: {
@@ -2060,61 +1730,6 @@ export interface components {
             amortized_total?: number | null;
             /** Cash Total */
             cash_total?: number | null;
-        };
-        /** NoteCreate */
-        NoteCreate: {
-            /**
-             * Title
-             * @default
-             */
-            title: string;
-            /** Content */
-            content: string;
-            /**
-             * Recorded Date
-             * Format: date
-             */
-            recorded_date: string;
-            /** Event Dates */
-            event_dates?: components["schemas"]["EventDateRange"][];
-        };
-        /** NoteItem */
-        NoteItem: {
-            /** Id */
-            id: number;
-            /** Title */
-            title: string;
-            /** Content */
-            content: string;
-            /**
-             * Recorded Date
-             * Format: date
-             */
-            recorded_date: string;
-            /** Event Dates */
-            event_dates: components["schemas"]["EventDateRange"][];
-            /** Created At */
-            created_at: string;
-            /** Updated At */
-            updated_at: string;
-        };
-        /** NoteUpdate */
-        NoteUpdate: {
-            /** Title */
-            title?: string | null;
-            /** Content */
-            content?: string | null;
-            /** Recorded Date */
-            recorded_date?: string | null;
-            /** Event Dates */
-            event_dates?: components["schemas"]["EventDateRange"][] | null;
-        };
-        /** NotesListResponse */
-        NotesListResponse: {
-            /** Items */
-            items: components["schemas"]["NoteItem"][];
-            /** Years */
-            years: string[];
         };
         /** PendingCaptureResponse */
         PendingCaptureResponse: {
@@ -2305,21 +1920,6 @@ export interface components {
              */
             date: string;
         };
-        /** Reminder */
-        Reminder: {
-            /** Source */
-            source: string;
-            /** Id */
-            id: number;
-            /** Description */
-            description: string;
-            /** Amount */
-            amount: number;
-            /** Due Date */
-            due_date: string;
-            /** Days Until Due */
-            days_until_due: number;
-        };
         /** SettingsResponse */
         SettingsResponse: {
             /** Revision */
@@ -2357,82 +1957,6 @@ export interface components {
             coverage_unit?: ("months" | "days") | null;
             /** Coverage Interval */
             coverage_interval?: number | null;
-        };
-        /** TodayMeal */
-        TodayMeal: {
-            /** Id */
-            id: number;
-            /** Time */
-            time: string | null;
-            /** Meal Type */
-            meal_type: string | null;
-            /** Foods */
-            foods: string[];
-            /** Description */
-            description: string;
-        };
-        /** TransactionCreateRequest */
-        TransactionCreateRequest: {
-            /**
-             * Type
-             * @default 支出
-             * @enum {string}
-             */
-            type: "支出" | "收入" | "迁移";
-            /** Description */
-            description: string;
-            /** Amount */
-            amount: number;
-            /**
-             * Date
-             * Format: date
-             */
-            date?: string;
-            /** Category */
-            category?: string | null;
-            /** Subcategory */
-            subcategory?: string | null;
-            /** Notes */
-            notes?: string | null;
-            /** Confidence */
-            confidence?: number | null;
-            /** Coverage Start */
-            coverage_start?: string | null;
-            /** Coverage End */
-            coverage_end?: string | null;
-            /**
-             * Reviewed
-             * @default false
-             */
-            reviewed: boolean;
-        };
-        /** TransactionPreparationRequest */
-        TransactionPreparationRequest: {
-            /**
-             * Type
-             * @enum {string}
-             */
-            type: "支出" | "收入" | "迁移";
-            /** Description */
-            description: string;
-        };
-        /** TransactionPreparationResponse */
-        TransactionPreparationResponse: {
-            /** Status */
-            status: string;
-            /** Category */
-            category: string;
-            /** Subcategory */
-            subcategory: string;
-            /** Confidence */
-            confidence?: number | null;
-            /**
-             * Reasoning
-             * @default
-             */
-            reasoning: string;
-            /** Candidates */
-            candidates?: components["schemas"]["ClassificationCandidate"][];
         };
         /** TransactionResponse */
         TransactionResponse: {
@@ -2824,40 +2348,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MealResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    diet_stats_api_diet_stats_get: {
-        parameters: {
-            query: {
-                start_date: string;
-                end_date: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DietStatsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3504,179 +2994,6 @@ export interface operations {
             };
         };
     };
-    list_notes_api_notes_get: {
-        parameters: {
-            query?: {
-                year?: string | null;
-                q?: string;
-                sort?: "recorded" | "event";
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotesListResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_note_api_notes_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NoteCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NoteItem"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    export_notes_api_notes_export_get: {
-        parameters: {
-            query?: {
-                format?: "md" | "docx";
-                year?: string | null;
-                q?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_note_api_notes__note_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                note_id: number;
-            };
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_note_api_notes__note_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                note_id: number;
-            };
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NoteUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NoteItem"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     submit_capture_api_capture_submissions_post: {
         parameters: {
             query?: never;
@@ -3947,221 +3264,7 @@ export interface operations {
             };
         };
     };
-    prepare_transaction_api_capture_transactions_prepare_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransactionPreparationRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TransactionPreparationResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_transaction_api_capture_transactions_post: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransactionCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreateResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    prepare_meal_api_capture_meals_prepare_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MealPreparationRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MealPreparationResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_meal_api_capture_meals_post: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MealCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreateResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    prepare_batch_api_capture_batch_prepare_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BatchPrepareRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BatchPrepareResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    save_batch_api_capture_batch_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BatchSaveRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BatchSaveResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    home_summary_api_capture_home_get: {
+    home_summary_api_home_summary_get: {
         parameters: {
             query?: never;
             header?: never;

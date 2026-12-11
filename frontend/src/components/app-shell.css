@@ -61,8 +61,19 @@
   letter-spacing: 0.18em;
 }
 
-.app-navigation > :not([hidden]) ~ :not([hidden]) {
-  margin-top: var(--space-1);
+.app-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.app-navigation > a[href="/settings"] {
+  margin-top: auto;
+}
+.app-logout {
+  flex-shrink: 0;
 }
 
 .app-logout {

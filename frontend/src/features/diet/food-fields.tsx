@@ -3,7 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import type { Meal } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Field } from "@/features/record/entry-shared";
+import { Field } from "@/components/form-fields";
 
 type Food = Meal["foods"][number];
 
@@ -19,8 +19,8 @@ export function FoodFields({
   return (
     <div className="form-stack">
       {foods.map((food, index) => (
-        <div className="ingredient-list" key={index}>
-          <div className="ingredient-row">
+        <div className="food-list" key={index}>
+          <div className="food-row">
             <Field label="食物名称">
               <Input
                 aria-label={`食物名称 ${index + 1}`}
@@ -47,27 +47,12 @@ export function FoodFields({
               <Trash2 size={15} />
             </Button>
           </div>
-          <Field label="主要食材">
-            <Input
-              aria-label={`主要食材 ${index + 1}`}
-              value={(food.ingredients ?? []).join("、")}
-              placeholder="例：番茄、鸡蛋"
-              onChange={(event) =>
-                update(index, {
-                  ingredients: event.target.value
-                    .split(/[、,，;；]/)
-                    .map((item) => item.trim())
-                    .filter(Boolean),
-                })
-              }
-            />
-          </Field>
         </div>
       ))}
       <Button
         type="button"
         variant="outline"
-        onClick={() => onChange([...foods, { food_name: "", quantity: "", ingredients: [] }])}
+        onClick={() => onChange([...foods, { food_name: "", quantity: "" }])}
       >
         <Plus size={15} />
         添加食物明细

@@ -13,12 +13,7 @@ export function exportMeals(meals: Meal[]) {
       meal.time ?? "",
       meal.meal_type ?? "",
       meal.description,
-      meal.foods
-        .map(
-          (food) =>
-            `${foodLabel(food)}${food.ingredients?.length ? `（${food.ingredients.join("、")}）` : ""}`,
-        )
-        .join("、"),
+      meal.foods.map(foodLabel).join("、"),
       meal.notes ?? "",
     ]),
   ];

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FoodFields } from "./food-fields";
 import { MealTypeInput } from "./meal-type-input";
-import { Feedback, Field, textareaClass } from "@/features/record/entry-shared";
+import { Feedback, Field, textareaClass } from "@/components/form-fields";
 
 export function MealEditor({
   meal,

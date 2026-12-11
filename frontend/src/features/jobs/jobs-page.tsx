@@ -1,7 +1,7 @@
 import { Button, Flex } from "@radix-ui/themes";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { jobsApi, type JobDetail, type JobFilters, type JobIntake } from "@/api/jobs";
 import { cn } from "@/lib/utils";
 import { JobDetailPanel } from "./job-detail";
@@ -10,24 +10,19 @@ import { JobEvaluateWorkspace } from "./job-intake";
 import { JobList } from "./job-list";
 import { createComposeDraft, JOB_POLL_INTERVAL, type ComposeDraft } from "./job-options";
 import { JobProfilePanel } from "./job-profile";
+import { useJobDetail } from "./use-job-detail";
 import "./jobs-page.css";
 
-type JobsTab = "evaluate" | "library" | "profile";
-
-const TABS: readonly { value: JobsTab; label: string }[] = [
-  { value: "evaluate", label: "评估 JD" },
-  { value: "library", label: "岗位库" },
-  { value: "profile", label: "求职资料" },
-];
-
-function parseTab(value: string | null): JobsTab {
-  return value === "library" || value === "profile" ? value : "evaluate";
-}
+type JobsView = "evaluate" | "library" | "profile";
+const titles = { evaluate: "评估 JD", library: "岗位库", profile: "求职资料" };
 
 export function JobsPage() {
   const queryClient = useQueryClient();
-  const [params, setParams] = useSearchParams();
-  const activeTab = parseTab(params.get("tab"));
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const { view } = useParams();
+  const legacy = params.get("tab");
+  const activeView: JobsView = view === "library" || view === "profile" ? view : "evaluate";
 
   const [filters, setFilters] = useState<JobFilters>({});
   const [selected, setSelected] = useState<number | null>(() => {
@@ -40,39 +35,39 @@ export function JobsPage() {
   const [activeIntake, setActiveIntake] = useState<JobIntake | null>(null);
   const [evaluatedJobId, setEvaluatedJobId] = useState<number | null>(null);
 
-  function selectTab(tab: JobsTab) {
-    if (tab === activeTab) return;
+  function openView(nextView: JobsView, jobId?: number) {
     const next = new URLSearchParams(params);
-    if (tab === "evaluate") next.delete("tab");
-    else next.set("tab", tab);
-    setParams(next);
+    next.delete("tab");
+    if (jobId !== undefined) next.set("job", String(jobId));
+    navigate({ pathname: `/jobs/${nextView}`, search: next.toString() });
   }
 
   const jobs = useQuery({
     queryKey: ["jobs", "list", filters],
     queryFn: () => jobsApi.list(filters),
     placeholderData: keepPreviousData,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+    refetchInterval: ({ state: { data } }) =>
+      data?.some((item) => item.analysis_status === "pending") ? JOB_POLL_INTERVAL : false,
   });
 
   const intakes = useQuery({
     queryKey: ["jobs", "intakes"],
     queryFn: jobsApi.intakes,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
     refetchInterval: ({ state: { data } }) =>
       data?.some((item) => item.status === "pending") ? JOB_POLL_INTERVAL : false,
   });
 
-  const detailId = selected ?? jobs.data?.[0]?.id ?? null;
+  const requestedId = Number(params.get("job"));
+  const detailId =
+    (Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : selected) ??
+    jobs.data?.[0]?.id ??
+    null;
 
-  const detail = useQuery({
-    queryKey: ["jobs", "detail", detailId],
-    queryFn: () => (detailId === null ? null : jobsApi.detail(detailId)),
-    enabled: activeTab === "library" && detailId !== null,
-    refetchInterval: ({ state: { data } }) =>
-      data?.analysis_status === "pending" ||
-      data?.unfinished_questions.some((item) => item.status === "pending")
-        ? JOB_POLL_INTERVAL
-        : false,
-  });
+  const detail = useJobDetail(detailId, activeView === "library");
 
   function receiveJob(value: JobDetail) {
     queryClient.setQueryData(["jobs", "detail", value.id], value);
@@ -98,28 +93,23 @@ export function JobsPage() {
     refreshIntakes();
   }
 
+  if (!view || legacy !== null || !["evaluate", "library", "profile"].includes(view)) {
+    const target = legacy === "library" || legacy === "profile" ? legacy : activeView;
+    const next = new URLSearchParams(params);
+    next.delete("tab");
+    return <Navigate to={{ pathname: `/jobs/${target}`, search: next.toString() }} replace />;
+  }
+
   return (
     <section className="page-stack jobs-page">
       <header className="page-heading">
-        <h1 className="page-title">求职</h1>
+        <h1 className="page-title">{titles[activeView]}</h1>
+        {activeView === "evaluate" && Boolean(intakes.data?.length) && (
+          <span className="help-text">{intakes.data?.length} 项收集记录</span>
+        )}
       </header>
 
-      <div className="page-tabs jobs-tabs" aria-label="求职视图">
-        {TABS.map((item) => (
-          <button
-            key={item.value}
-            type="button"
-            className={cn("page-tab", activeTab === item.value && "page-tab-selected")}
-            aria-pressed={activeTab === item.value}
-            onClick={() => selectTab(item.value)}
-          >
-            {item.label}
-            {item.value === "evaluate" && intakes.data?.length ? ` (${intakes.data.length})` : ""}
-          </button>
-        ))}
-      </div>
-
-      {activeTab === "evaluate" && (
+      {activeView === "evaluate" && (
         <JobEvaluateWorkspace
           draft={composeDraft}
           setDraft={setComposeDraft}
@@ -141,16 +131,16 @@ export function JobsPage() {
           onUpdateJob={receiveJob}
           onChangeIntakes={refreshIntakes}
           onDiscardIntake={removeIntake}
-          onOpenProfile={() => selectTab("profile")}
+          onOpenProfile={() => openView("profile")}
           onOpenLibrary={(jobId) => {
             setSelected(jobId);
             setShowListOnMobile(false);
-            selectTab("library");
+            openView("library", jobId);
           }}
         />
       )}
 
-      {activeTab === "library" && (
+      {activeView === "library" && (
         <div
           className={cn(
             "jobs-workspace",
@@ -163,6 +153,7 @@ export function JobsPage() {
             selected={detailId}
             onSelect={(id) => {
               setSelected(id);
+              openView("library", id);
               setShowListOnMobile(false);
             }}
             jobs={jobs.data}
@@ -207,7 +198,7 @@ export function JobsPage() {
         </div>
       )}
 
-      {activeTab === "profile" && <JobProfilePanel />}
+      {activeView === "profile" && <JobProfilePanel />}
     </section>
   );
 }

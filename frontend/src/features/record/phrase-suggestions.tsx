@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Feedback } from "./entry-shared";
+import { Feedback } from "@/components/form-fields";
 
 export function PhraseSuggestions({ onInsert }: { onInsert: (text: string) => void }) {
   const client = useQueryClient();

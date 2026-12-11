@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { MealTypeInput } from "./meal-type-input";
-import { Feedback } from "@/features/record/entry-shared";
+import { Feedback } from "@/components/form-fields";
 
 export function BulkMealEditor({
   meals,
@@ -53,9 +53,7 @@ export function BulkMealEditor({
       <DialogContent layout="center">
         <DialogHeader>
           <DialogTitle>编辑 {meals.length} 条饮食记录</DialogTitle>
-          <DialogDescription>
-            仅修改勾选的字段；原始描述、食物及食材清单保持不变。
-          </DialogDescription>
+          <DialogDescription>仅修改勾选的字段；原始描述、食物清单保持不变。</DialogDescription>
         </DialogHeader>
         <form
           className="form-stack"

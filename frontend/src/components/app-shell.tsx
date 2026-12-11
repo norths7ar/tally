@@ -3,20 +3,32 @@ import {
   BarChart3,
   BookOpen,
   Briefcase,
+  FileSearch,
+  UserRound,
   CheckSquare2,
   LogOut,
   PencilLine,
   Settings,
-  StickyNote,
   Utensils,
 } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useCapturePending } from "@/features/pending/use-capture-pending";
+import type { ReactNode } from "react";
+import { useCaptureSync } from "@/features/pending/use-capture-sync";
 import { NavLink } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+const navigation = [
+  { to: "/record", label: "随手记", icon: PencilLine },
+  { to: "/pending", label: "待处理", icon: CheckSquare2 },
+  { to: "/ledger", label: "账目", icon: BookOpen },
+  { to: "/analysis", label: "开销分析", icon: BarChart3 },
+  { to: "/diet", label: "饮食记录", icon: Utensils },
+  { to: "/jobs/evaluate", label: "评估 JD", icon: FileSearch },
+  { to: "/jobs/library", label: "岗位库", icon: Briefcase },
+  { to: "/jobs/profile", label: "求职资料", icon: UserRound },
+  { to: "/settings", label: "设置", icon: Settings },
+] as const;
 
 type AppShellProps = {
   children: ReactNode;
@@ -24,20 +36,7 @@ type AppShellProps = {
 };
 
 export function AppShell({ children, onLogout }: AppShellProps) {
-  const pending = useCapturePending();
-  const client = useQueryClient();
-  const lastToken = useRef<string | null>(null);
-  const token = pending.data?.change_token;
-  useEffect(() => {
-    if (token !== undefined && lastToken.current !== null && lastToken.current !== token) {
-      void client.invalidateQueries({ queryKey: ["ledger"] });
-      void client.invalidateQueries({ queryKey: ["diet"] });
-      void client.invalidateQueries({ queryKey: ["capture", "home"] });
-      void client.invalidateQueries({ queryKey: ["capture", "suggestions"] });
-    }
-    if (token !== undefined) lastToken.current = token;
-  }, [client, token]);
-  const pendingCount = pending.data?.pending_count ?? 0;
+  const pendingCount = useCaptureSync();
   return (
     <div className="app-shell">
       <aside className="app-sidebar">
@@ -50,22 +49,15 @@ export function AppShell({ children, onLogout }: AppShellProps) {
           </span>
         </div>
         <nav className="app-navigation">
-          <div className="navigation-section">日常</div>
-          <NavItem to="/record" icon={<PencilLine size={17} />} label="记录" />
-          <NavItem
-            to="/pending"
-            icon={<CheckSquare2 size={17} />}
-            label="待处理"
-            count={pendingCount}
-          />
-          <NavItem to="/notes" icon={<StickyNote size={17} />} label="日记" />
-          <NavItem to="/jobs" icon={<Briefcase size={17} />} label="求职" />
-          <div className="navigation-section">回看</div>
-          <NavItem to="/ledger" icon={<BookOpen size={17} />} label="账目" />
-          <NavItem to="/analysis" icon={<BarChart3 size={17} />} label="开销分析" />
-          <NavItem to="/diet" icon={<Utensils size={17} />} label="饮食" />
-          <div className="navigation-section">偏好</div>
-          <NavItem to="/settings" icon={<Settings size={17} />} label="设置" />
+          {navigation.map(({ to, label, icon: Icon }) => (
+            <NavItem
+              key={to}
+              to={to}
+              label={label}
+              icon={<Icon size={17} />}
+              count={to === "/pending" ? pendingCount : 0}
+            />
+          ))}
         </nav>
         <Button className="app-logout" variant="ghost" onClick={onLogout}>
           <LogOut size={16} />
@@ -80,21 +72,11 @@ export function AppShell({ children, onLogout }: AppShellProps) {
           </Button>
         </header>
         <nav aria-label="页面导航" className="app-mobile-navigation">
-          {(
-            [
-              ["/record", "记录"],
-              ["/pending", "待处理"],
-              ["/notes", "日记"],
-              ["/jobs", "求职"],
-              ["/ledger", "账目"],
-              ["/analysis", "开销分析"],
-              ["/diet", "饮食"],
-              ["/settings", "设置"],
-            ] as const
-          ).map(([to, label]) => (
+          {navigation.map(({ to, label }) => (
             <NavLink
               key={to}
               to={to}
+              end
               className={({ isActive }) =>
                 cn("app-mobile-link", isActive ? "navigation-selected" : "navigation-label")
               }
@@ -128,6 +110,7 @@ function NavItem({
   return (
     <NavLink
       to={to}
+      end
       className={({ isActive }) =>
         cn("app-navigation-link", isActive ? "navigation-selected" : "navigation-idle")
       }

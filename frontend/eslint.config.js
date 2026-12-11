@@ -45,8 +45,8 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
-    // Radix component aliases and the shared component/helper module are intentional.
-    files: ["src/components/ui/dialog.tsx", "src/features/record/entry-shared.tsx"],
+    // Radix component aliases are intentional.
+    files: ["src/components/ui/dialog.tsx"],
     rules: { "react-refresh/only-export-components": "off" },
   },
   prettier,

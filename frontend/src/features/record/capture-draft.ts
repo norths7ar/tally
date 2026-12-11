@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { readRenamedStorage } from "@/lib/renamed-storage";
-import { today } from "./entry-shared";
+import { today } from "@/lib/date";
 
 const storageKey = "tally.capture-draft.v1";
 type Submission = { text: string; date: string; key: string };

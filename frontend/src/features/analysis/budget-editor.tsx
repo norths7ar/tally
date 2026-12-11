@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { Feedback, Field } from "@/features/record/entry-shared";
+import { Feedback, Field } from "@/components/form-fields";
 import { money } from "./utils";
 
 export function BudgetEditor({ month, budget }: { month: string; budget: MonthBudgetUpdate }) {
