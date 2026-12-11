@@ -5,11 +5,7 @@ from datetime import date, timedelta
 
 from backend.constants import REFUND_CATEGORY, TYPE_EXPENSE, TYPE_INCOME
 from backend.db import connect, to_cents
-from backend.diet.store import get_meals
-from backend.ledger.planning import get_planned_expenses, get_subscriptions
 from backend.ledger.transactions import (
-    get_pending_transaction_count,
-    get_transactions,
     normalize_transaction,
 )
 
@@ -48,6 +44,10 @@ def _allocations_in_period(
         yield day.isoformat(), cents_per_day + (offset < remainder)
 
 
+def _is_linked_refund(type_: str, category: str | None, original_type: str | None) -> bool:
+    return type_ == TYPE_INCOME and category == REFUND_CATEGORY and original_type == TYPE_EXPENSE
+
+
 def get_period_data(start_date: str, end_date: str, basis: str = "cash") -> dict:
     """Aggregate the same signed contributions used for transaction drilldown."""
     with closing(connect()) as conn:
@@ -62,11 +62,8 @@ def get_period_data(start_date: str, end_date: str, basis: str = "cash") -> dict
     entries = []
     for row in transactions:
         original = by_id.get(row.get("refund_for_id"))
-        linked_refund = (
-            row["type"] == TYPE_INCOME
-            and row.get("category") == REFUND_CATEGORY
-            and original is not None
-            and original["type"] == TYPE_EXPENSE
+        linked_refund = _is_linked_refund(
+            row["type"], row.get("category"), original["type"] if original else None
         )
         bucket = "expense" if row["type"] == TYPE_EXPENSE or linked_refund else "income"
         category_source = original if linked_refund else row
@@ -323,78 +320,26 @@ def _default_year(years: list[str]) -> str | None:
     return current if current in years else (years[0] if years else None)
 
 
-def get_home_reminders(
-    today: date | None = None,
-    lookahead_days: int = 3,
-) -> dict:
-    """Collect actionable items without creating or mutating financial records."""
-    today = today or date.today()
-    through = today + timedelta(days=max(0, lookahead_days))
-    items = []
-
-    for subscription in get_subscriptions():
-        due_date = _parse_date(subscription.get("next_renewal_date"))
-        if due_date is not None and due_date <= through:
-            items.append(
-                {
-                    "source": "subscription",
-                    "id": subscription["id"],
-                    "description": subscription["name"],
-                    "amount": float(subscription.get("amount") or 0),
-                    "due_date": due_date.isoformat(),
-                    "days_until_due": (due_date - today).days,
-                }
-            )
-
-    for plan in get_planned_expenses():
-        due_date = _parse_date(plan.get("due_date"))
-        if due_date is not None and due_date <= through:
-            items.append(
-                {
-                    "source": "plan",
-                    "id": plan["id"],
-                    "description": plan["description"],
-                    "amount": float(plan.get("amount") or 0),
-                    "due_date": due_date.isoformat(),
-                    "days_until_due": (due_date - today).days,
-                }
-            )
-
-    items.sort(key=lambda item: (item["due_date"], item["description"]))
-    return {
-        "items": items,
-        "pending_count": get_pending_transaction_count(),
-    }
-
-
-def _parse_date(value) -> date | None:
-    try:
-        return date.fromisoformat(str(value)) if value else None
-    except ValueError:
-        return None
-
-
-def get_home_summary() -> dict:
-    today = date.today().isoformat()
-    reminders = get_home_reminders()
-    transactions = get_transactions(start_date=today, end_date=today, limit=500)
-    meals = get_meals(start_date=today, end_date=today)
-    return {
-        "reminders": reminders["items"],
-        "pending_count": reminders["pending_count"],
-        "today_expense": sum(
-            float(item.get("amount") or 0)
-            for item in transactions
-            if item.get("type") == TYPE_EXPENSE
-        ),
-        "today_meals": [
-            {
-                "id": meal["id"],
-                "time": meal.get("time"),
-                "meal_type": meal.get("meal_type"),
-                "foods": [food["food_name"] for food in meal.get("foods", [])],
-                "description": meal["description"],
-            }
-            for meal in meals
-        ],
-    }
+def get_cash_expense_summary() -> dict[str, float]:
+    """Read month-to-date cash expenses without building analysis drilldown data."""
+    today = date.today()
+    start = today.replace(day=1).isoformat()
+    end = today.isoformat()
+    with closing(connect(readonly=True)) as conn:
+        rows = conn.execute(
+            """SELECT t.date, t.type, t.category, t.amount_cents, original.type AS original_type
+               FROM transactions t
+               LEFT JOIN transactions original ON original.id = t.refund_for_id
+               WHERE t.date BETWEEN ? AND ? AND t.type IN (?, ?)""",
+            (start, end, TYPE_EXPENSE, TYPE_INCOME),
+        ).fetchall()
+    today_cents = month_cents = 0
+    for row in rows:
+        refund = _is_linked_refund(row["type"], row["category"], row["original_type"])
+        if row["type"] != TYPE_EXPENSE and not refund:
+            continue
+        cents = -row["amount_cents"] if refund else row["amount_cents"]
+        month_cents += cents
+        if row["date"] == end:
+            today_cents += cents
+    return {"today_expense": today_cents / 100, "month_expense": month_cents / 100}

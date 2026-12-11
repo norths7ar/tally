@@ -1,7 +1,7 @@
 from datetime import date as Date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from backend.auth import require_api_auth
@@ -80,42 +80,9 @@ class BulkMealDeleteResponse(BaseModel):
     deleted_count: int
 
 
-class CountByDate(BaseModel):
-    date: Date
-    count: int
-
-
-class CountByFood(BaseModel):
-    food_name: str
-    count: int
-
-
-class MealTimePoint(BaseModel):
-    date: Date
-    time: str
-
-
-class CountByIngredient(BaseModel):
-    ingredient_name: str
-    count: int
-
-
-class DietStatsResponse(BaseModel):
-    meal_times: list[MealTimePoint]
-    food_freq: list[CountByFood]
-    ingredient_freq: list[CountByIngredient]
-    ingredient_record_count: int
-    daily_meals: list[CountByDate]
-
-
 @router.get("/meals", response_model=list[MealResponse])
 def list_meals() -> list[dict]:
     return meal_service.get_meals(limit=None)
-
-
-@router.get("/stats", response_model=DietStatsResponse)
-def diet_stats(start_date: Annotated[Date, Query()], end_date: Annotated[Date, Query()]) -> dict:
-    return meal_service.get_diet_stats(start_date.isoformat(), end_date.isoformat())
 
 
 @router.patch("/meals/bulk-update", response_model=BulkMealUpdateResponse)

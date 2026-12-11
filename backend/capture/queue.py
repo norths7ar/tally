@@ -8,11 +8,9 @@ from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
-from backend.capture.batch import insert_record
-from backend.capture.entries import normalize_batch_record
+from backend.capture.entries import insert_record, normalize_batch_record
 from backend.constants import PENDING_CATEGORY, TRANSACTION_TYPES, TYPE_MEAL
 from backend.db import connect, execute_idempotent
-from backend.diet.store import normalize_ingredients
 from backend.ledger.transactions import get_pending_transaction_count
 from backend.settings.store import load_config
 
@@ -263,7 +261,6 @@ def _review_record(raw: object, default_date: str) -> dict | None:
             {
                 "food_name": food["food_name"].strip(),
                 "quantity": str(food.get("quantity") or ""),
-                "ingredients": normalize_ingredients(food.get("ingredients")),
             }
             for food in (raw.get("foods") if isinstance(raw.get("foods"), list) else [])
             if isinstance(food, dict)

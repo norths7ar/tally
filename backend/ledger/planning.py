@@ -13,11 +13,8 @@ from backend.constants import (
 from backend.db import connect, execute_idempotent, to_cents
 from backend.ledger.transactions import (
     TransactionConflict,
-    TransactionNotFound,
-    get_transaction,
     insert_transaction,
 )
-from backend.ledger.transactions import update_transaction as write_transaction
 
 
 def _normalize_subscription(row) -> dict:
@@ -561,14 +558,22 @@ def delete_expected(source: str, record_id: int) -> None:
 
 
 def _find_expected(source: str, record_id: int) -> dict:
-    records = list_plans()["expected"]
-    record = next(
-        (item for item in records if item["source"] == source and item["id"] == record_id),
-        None,
-    )
-    if record is None:
-        raise ValueError("预计支出不存在或已处理")
-    return record
+    with closing(connect()) as conn:
+        if source == "subscription":
+            row = conn.execute(
+                "SELECT * FROM subscriptions WHERE id = ? AND status = ?",
+                (record_id, SUBSCRIPTION_STATUS_ACTIVE),
+            ).fetchone()
+            if row is not None:
+                return _expected_subscription(_normalize_subscription(row))
+        elif source == "plan":
+            row = conn.execute(
+                "SELECT * FROM planned_expenses WHERE id = ? AND status = ?",
+                (record_id, PLANNED_EXPENSE_STATUS_OPEN),
+            ).fetchone()
+            if row is not None:
+                return _expected_plan(_normalize(row))
+    raise ValueError("预计支出不存在或已处理")
 
 
 def _expected_subscription(item: dict) -> dict:
@@ -624,34 +629,6 @@ def _due_state(value: str | None) -> str:
     if due == date.today():
         return "今日待确认"
     return "待确认"
-
-
-def update_transaction(transaction_id: int, changes: dict) -> dict:
-    _update_transactions([transaction_id], changes)
-    result = get_transaction(transaction_id)
-    if result is None:
-        raise TransactionNotFound(f"Transaction #{transaction_id} does not exist")
-    return result
-
-
-def update_transactions(ids: list[int], fields: dict) -> int:
-    updates = dict(fields)
-    if "category" in updates or "subcategory" in updates:
-        updates["reviewed"] = True
-    return _update_transactions(ids, updates)
-
-
-def _update_transactions(ids: list[int], fields: dict) -> int:
-    try:
-        with closing(connect()) as conn, conn:
-            conn.execute("BEGIN IMMEDIATE")
-            for id_ in dict.fromkeys(ids):
-                write_transaction(conn, id_, fields)
-    except LookupError as exc:
-        raise TransactionNotFound(str(exc)) from exc
-    except ValueError as exc:
-        raise TransactionConflict(str(exc)) from exc
-    return len(set(ids))
 
 
 def create_subscription(transaction_id: int, payload: dict, idempotency_key: str) -> dict:

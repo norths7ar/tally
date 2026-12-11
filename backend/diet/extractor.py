@@ -5,7 +5,7 @@ from backend.constants import (
     DEFAULT_CONFIDENCE_THRESHOLD,
     DEFAULT_MEAL_TYPES,
 )
-from backend.diet.store import display_text, normalize_ingredients, resolve_meal_type
+from backend.diet.store import display_text, resolve_meal_type
 from backend.llm import LLMClient
 
 
@@ -27,8 +27,7 @@ class DietExtractor:
         {
             "status":     "confirmed" | "low_confidence" | "error",
             "meal_type":  str | None,
-            "foods":      [{"food_name": str, "quantity": str,
-                              "ingredients": [str, ...]}, ...],
+            "foods":      [{"food_name": str, "quantity": str}, ...],
             "confidence": float,
             "reasoning":  str,
         }
@@ -69,12 +68,11 @@ class DietExtractor:
             {
                 "food_name": str(f["food_name"]),
                 "quantity": display_text(f.get("quantity")),
-                "ingredients": normalize_ingredients(f.get("ingredients")),
             }
             for f in raw_foods
             if isinstance(f, dict) and f.get("food_name")
         ]
-        data["foods"] = foods if foods else [{"food_name": "", "quantity": "", "ingredients": []}]
+        data["foods"] = foods if foods else [{"food_name": "", "quantity": ""}]
         return data
 
     @staticmethod
@@ -82,7 +80,7 @@ class DietExtractor:
         return {
             "status": "error",
             "meal_type": resolve_meal_type(None, meal_time),
-            "foods": [{"food_name": "", "quantity": "", "ingredients": []}],
+            "foods": [{"food_name": "", "quantity": ""}],
             "confidence": 0.0,
             "reasoning": f"提取失败: {reason}",
         }
@@ -98,15 +96,14 @@ DEFAULT_DIET_EXTRACTOR = """你是一个饮食信息提取助手。从用户的�
 2. foods（菜品列表）：将描述中提到的每种菜品或食物单独列出，每项包含：
    - food_name：简洁、稳定的菜品名称，去掉数量和商户等无关修饰，但保留烹饪方式，例如“3根烤鸡腿”写成“烤鸡腿”
    - quantity：原文中的份量
-   - ingredients：该菜品能从名称或原文明确认出的主要食材，使用通用食材名
 
 只输出纯 JSON 对象，不要有任何其他内容，格式如下：
 {
     "meal_type": "",
     "foods": [
-        {"food_name": "豆浆", "quantity": "1杯", "ingredients": ["黄豆"]},
-        {"food_name": "包子", "quantity": "2个", "ingredients": []},
-        {"food_name": "煮鸡蛋", "quantity": "1个", "ingredients": ["鸡蛋"]}
+        {"food_name": "豆浆", "quantity": "1杯"},
+        {"food_name": "包子", "quantity": "2个"},
+        {"food_name": "煮鸡蛋", "quantity": "1个"}
     ],
     "confidence": 0.92,
     "reasoning": "一句话说明提取理由"
@@ -116,8 +113,5 @@ DEFAULT_DIET_EXTRACTOR = """你是一个饮食信息提取助手。从用户的�
 - 不要仅为了填满字段而猜测餐顿标签；系统会根据时间另行做保守推断
 - 如果无法确定某食物的份量，quantity 留空字符串
 - foods 必须是列表，每种食物单独一项，不要合并
-- ingredients 只记录能够确认的主要食材，不猜测馅料，不记录盐、油、酱油等普通调料
-- 复合菜应拆出明确食材，例如“黄瓜火腿炒蛋”的 ingredients 是 ["黄瓜", "火腿", "鸡蛋"]
-- 简单食物也记录其核心食材，例如“烤鸡腿”的 ingredients 是 ["鸡腿"]
 - confidence 是0.0-1.0的置信度
 """

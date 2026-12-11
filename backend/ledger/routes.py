@@ -120,7 +120,7 @@ def bulk_update_transactions(
 ) -> BulkCategoryUpdateResponse:
     changes = body.model_dump(exclude_unset=True, exclude={"ids"})
     try:
-        updated_count = planning.update_transactions(body.ids, changes)
+        updated_count = transaction_service.update_transactions(body.ids, changes)
     except transaction_service.TransactionNotFound as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except transaction_service.TransactionConflict as exc:
@@ -132,7 +132,7 @@ def bulk_update_transactions(
 def update_transaction(transaction_id: int, body: TransactionUpdate) -> dict:
     changes = body.model_dump(mode="json", exclude_unset=True)
     try:
-        return planning.update_transaction(transaction_id, changes)
+        return transaction_service.update_transaction(transaction_id, changes)
     except transaction_service.TransactionNotFound as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except transaction_service.TransactionConflict as exc:

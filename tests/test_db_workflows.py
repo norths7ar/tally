@@ -8,15 +8,18 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from backend import db
-from backend.capture import batch, entries
+from backend.capture import queue
 from backend.constants import TYPE_EXPENSE, TYPE_INCOME
 from backend.diet import store as meals
-from backend.ledger import analysis, planning, transactions
+from backend.ledger import analysis, transactions
+from backend.paths import database_path
 
 
 class DatabaseProtectionTest(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
+        temporary_root = Path(__file__).resolve().parents[1] / ".tmp"
+        temporary_root.mkdir(exist_ok=True)
+        temporary = tempfile.TemporaryDirectory(prefix="20261211-db-workflows-", dir=temporary_root)
         self.addCleanup(temporary.cleanup)
         database = patch.dict(os.environ, {"TALLY_DATA_DIR": str(Path(temporary.name))})
         database.start()
@@ -26,16 +29,10 @@ class DatabaseProtectionTest(unittest.TestCase):
         self.addCleanup(self.raw.close)
 
     def _transaction(self, type_, description, amount, date_, **fields):
-        return entries.create_transaction(
-            {
-                "type": type_,
-                "description": description,
-                "amount": amount,
-                "date": date_,
-                **fields,
-            },
-            str(uuid4()),
-        )["id"]
+        with self.raw:
+            return transactions.insert_transaction(
+                self.raw, type_, description, amount, date_, **fields
+            )
 
     def _refund(self, transaction_id, description, amount, date_):
         return transactions.create_refund(
@@ -44,8 +41,8 @@ class DatabaseProtectionTest(unittest.TestCase):
             str(uuid4()),
         )["id"]
 
-    def test_batch_save_is_atomic_and_idempotent(self):
-        """同一批次重试不会重复产生账目、饮食及食材。"""
+    def test_queue_completion_is_atomic_and_idempotent(self):
+        """重复提交和重复完成队列条目不会重复产生账目、饮食及食物明细。"""
         records = [
             {
                 "record_type": TYPE_EXPENSE,
@@ -69,25 +66,55 @@ class DatabaseProtectionTest(unittest.TestCase):
                     {
                         "food_name": "noodles",
                         "quantity": "1 bowl",
-                        "ingredients": ["wheat"],
                     }
                 ],
             },
         ]
 
-        first = batch.save_batch("batch-1", records)
-        second = batch.save_batch("batch-1", records)
-
-        self.assertEqual(first, {"saved_count": 2, "duplicate": False})
-        self.assertEqual(second, {"saved_count": 2, "duplicate": True})
+        first = queue.submit("train ticket and noodles", "2026-08-30", "queue-1")
+        second = queue.submit("train ticket and noodles", "2026-08-30", "queue-1")
+        self.assertEqual(second, {"id": first["id"], "duplicate": True})
+        self.assertFalse(first["duplicate"])
+        item = queue.claim_next(database_path())
+        self.assertIsNotNone(item)
+        config = {TYPE_EXPENSE: {"旅行": ["旅行交通"]}, "llm": {"confidence_threshold": 0.8}}
+        result = {"records": records}
+        self.assertTrue(queue.complete(item, result, config, database_path()))
+        self.assertFalse(queue.complete(item, result, config, database_path()))
+        children = self.raw.execute(
+            "SELECT * FROM capture_items WHERE parent_id = ? ORDER BY id", (item["id"],)
+        ).fetchall()
+        self.assertEqual(len(children), 2)
+        for child, record, table in zip(
+            children, records, ("transactions", "diet_meals"), strict=True
+        ):
+            self.assertEqual(child["status"], "saved")
+            self.assertEqual(child["submission_id"], first["id"])
+            self.assertEqual(child["result_type"], record["record_type"])
+            self.assertIsNotNone(
+                self.raw.execute(
+                    f"SELECT id FROM {table} WHERE id = ?", (child["result_id"],)
+                ).fetchone()
+            )
         self.assertEqual(self.raw.execute("SELECT COUNT(*) FROM transactions").fetchone()[0], 1)
         self.assertEqual(self.raw.execute("SELECT COUNT(*) FROM diet_meals").fetchone()[0], 1)
         self.assertEqual(self.raw.execute("SELECT COUNT(*) FROM diet_foods").fetchone()[0], 1)
-        self.assertEqual(self.raw.execute("SELECT COUNT(*) FROM diet_ingredients").fetchone()[0], 1)
+        self.assertEqual(
+            self.raw.execute("SELECT meal_id FROM diet_foods").fetchone()[0],
+            children[1]["result_id"],
+        )
 
-    def test_batch_failure_rolls_back_and_can_retry_same_submission(self):
-        """批次中途失败不留半笔数据，也不占用重试标识。"""
-        invalid_records = [
+    def test_queue_failure_rolls_back_and_can_retry_same_claim(self):
+        """队列完成中途失败不留业务数据或子条目，同一领取可重试。"""
+        records = [
+            {
+                "record_type": "饮食",
+                "date": "2026-08-30",
+                "time": "12:00",
+                "description": "noodles",
+                "foods": [{"food_name": "noodles"}],
+                "confidence": 0.95,
+            },
             {
                 "record_type": TYPE_EXPENSE,
                 "date": "2026-08-30",
@@ -95,41 +122,48 @@ class DatabaseProtectionTest(unittest.TestCase):
                 "amount": 20,
                 "category": "旅行",
                 "subcategory": "旅行交通",
-            },
-            {
-                "record_type": "饮食",
-                "date": "2026-08-30",
-                "time": "12:00",
-                "description": "noodles",
-                "foods": [{"food_name": "noodles", "ingredients": ["wheat"]}],
-            },
-            {
-                "record_type": "饮食",
-                "date": "2026-08-30",
-                "time": "12:30",
-                "description": "invalid meal",
-                "foods": [],
+                "confidence": 0.95,
             },
         ]
+        queue.submit("noodles and taxi", "2026-08-30", "queue-retry")
+        item = queue.claim_next(database_path())
+        self.assertIsNotNone(item)
+        config = {TYPE_EXPENSE: {"旅行": ["旅行交通"]}, "llm": {"confidence_threshold": 0.8}}
+        result = {"records": records}
+        insert_record = queue.insert_record
+        calls = 0
 
-        with self.assertRaises(ValueError):
-            batch.save_batch("batch-retry", invalid_records)
+        def fail_second_insert(conn, record):
+            nonlocal calls
+            calls += 1
+            record_id = insert_record(conn, record)
+            if calls == 2:
+                raise RuntimeError("interrupted completion")
+            return record_id
 
+        with (
+            patch.object(queue, "insert_record", side_effect=fail_second_insert),
+            self.assertRaisesRegex(RuntimeError, "interrupted completion"),
+        ):
+            queue.complete(item, result, config, database_path())
+        for table in ("transactions", "diet_meals", "diet_foods"):
+            self.assertEqual(self.raw.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0)
+        self.assertEqual(self.raw.execute("SELECT COUNT(*) FROM capture_items").fetchone()[0], 1)
+        current = self.raw.execute(
+            "SELECT * FROM capture_items WHERE id = ?", (item["id"],)
+        ).fetchone()
         self.assertEqual(
-            self.raw.execute("SELECT COUNT(*) FROM batch_submissions").fetchone()[0],
-            0,
+            (current["status"], current["claim_token"]), ("processing", item["claim_token"])
         )
-        self.assertEqual(self.raw.execute("SELECT COUNT(*) FROM transactions").fetchone()[0], 0)
-        for table in ("diet_meals", "diet_foods", "diet_ingredients"):
-            self.assertEqual(
-                self.raw.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0],
-                0,
-                table,
-            )
-
-        valid_records = [invalid_records[0]]
-        result = batch.save_batch("batch-retry", valid_records)
-        self.assertEqual(result, {"saved_count": 1, "duplicate": False})
+        self.assertTrue(queue.complete(item, result, config, database_path()))
+        for table in ("transactions", "diet_meals", "diet_foods"):
+            self.assertEqual(self.raw.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 1)
+        self.assertEqual(
+            self.raw.execute(
+                "SELECT COUNT(*) FROM capture_items WHERE status = 'saved'"
+            ).fetchone()[0],
+            2,
+        )
 
     def test_bulk_delete_is_atomic_when_one_record_is_protected(self):
         """有退款关联的账目阻止整批删除，其他选中记录不会先被删掉。"""
@@ -179,7 +213,7 @@ class DatabaseProtectionTest(unittest.TestCase):
             100,
         )
         with self.assertRaises(ValueError):
-            planning.update_transaction(transaction_id, {"amount": 99})
+            transactions.update_transaction(transaction_id, {"amount": 99})
         for basis in ("cash", "amortized"):
             period = analysis.get_period_data("2026-08-30", "2026-09-01", basis)
             self.assertEqual((period["expense"], period["income"]), (0, 0))
@@ -194,11 +228,28 @@ class DatabaseProtectionTest(unittest.TestCase):
             "coverage_start": "2026-07-01",
             "coverage_end": "2027-06-30",
         }
+
+        def save(payload, key):
+            def insert(conn):
+                return {
+                    "id": transactions.insert_transaction(
+                        conn,
+                        payload["type"],
+                        payload["description"],
+                        payload["amount"],
+                        payload["date"],
+                        coverage_start=payload["coverage_start"],
+                        coverage_end=payload["coverage_end"],
+                    )
+                }
+
+            return db.execute_idempotent("coverage_write", key, payload, insert)
+
         key = str(uuid4())
-        transaction_id = entries.create_transaction(payload, key)["id"]
-        self.assertTrue(entries.create_transaction(payload, key)["duplicate"])
+        transaction_id = save(payload, key)[0]["id"]
+        self.assertTrue(save(payload, key)[1])
         self.assertEqual(self.raw.execute("SELECT COUNT(*) FROM subscriptions").fetchone()[0], 0)
-        planning.update_transaction(transaction_id, {"amount": 150, "category": "工作"})
+        transactions.update_transaction(transaction_id, {"amount": 150, "category": "工作"})
         current = transactions.get_transaction(transaction_id)
         self.assertEqual(current["amount_cents"], 15000)
         self.assertEqual(current["coverage_end"], "2027-06-30")
@@ -208,30 +259,34 @@ class DatabaseProtectionTest(unittest.TestCase):
             {"type": TYPE_INCOME},
         ):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
-                planning.update_transaction(transaction_id, {"amount": 999, **invalid})
+                transactions.update_transaction(transaction_id, {"amount": 999, **invalid})
             self.assertEqual(transactions.get_transaction(transaction_id), current)
         retry_key = str(uuid4())
         with self.assertRaises(ValueError):
-            entries.create_transaction({**payload, "coverage_end": None}, retry_key)
+            save({**payload, "coverage_end": None}, retry_key)
         self.assertEqual(self.raw.execute("SELECT COUNT(*) FROM transactions").fetchone()[0], 1)
-        self.assertFalse(entries.create_transaction(payload, retry_key)["duplicate"])
-        planning.update_transaction(transaction_id, {"coverage_start": None, "coverage_end": None})
+        self.assertFalse(save(payload, retry_key)[1])
+        transactions.update_transaction(
+            transaction_id, {"coverage_start": None, "coverage_end": None}
+        )
         self.assertIsNone(transactions.get_transaction(transaction_id)["coverage_start"])
         self.assertEqual(transactions.delete_transactions([transaction_id]), 1)
 
     def _meals(self):
-        return [
-            entries.create_meal(
-                {
-                    "date": "2026-09-07",
-                    "time": "12:30",
-                    "description": description,
-                    "foods": [{"food_name": description, "ingredients": ["鸡蛋"]}],
-                },
-                str(uuid4()),
-            )["id"]
-            for description in ("炒蛋", "蒸蛋")
-        ]
+        with self.raw:
+            return [
+                meals.insert_meal(
+                    self.raw,
+                    date="2026-09-07",
+                    time="12:30",
+                    meal_type=None,
+                    description=description,
+                    notes=None,
+                    confidence=None,
+                    foods=[{"food_name": description}],
+                )
+                for description in ("炒蛋", "蒸蛋")
+            ]
 
     def test_missing_id_fails_both_operations_atomically(self):
         """选中记录不存在时，批量饮食修改和删除均不产生部分结果。"""
@@ -245,9 +300,9 @@ class DatabaseProtectionTest(unittest.TestCase):
         self.assertEqual(meals.get_meals(), before)
 
     def test_bulk_delete_cascades_and_counts_unique_ids(self):
-        """删除饮食记录同时清理食物和食材，重复选择不会误删其他记录。"""
+        """删除饮食记录同时清理食物明细，重复选择不会误删其他记录。"""
         self._meals()
-        tables = ("diet_meals", "diet_foods", "diet_ingredients")
+        tables = ("diet_meals", "diet_foods")
         unselected = {
             table: [dict(row) for row in self.raw.execute(f"SELECT * FROM {table} ORDER BY id")]
             for table in tables

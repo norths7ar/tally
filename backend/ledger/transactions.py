@@ -88,7 +88,7 @@ def get_transaction(id_: int) -> dict | None:
     return normalize_transaction(row) if row is not None else None
 
 
-def update_transaction(conn, id_: int, fields: dict) -> None:
+def _write_transaction(conn, id_: int, fields: dict) -> None:
     allowed = {
         "type",
         "description",
@@ -119,6 +119,34 @@ def update_transaction(conn, id_: int, fields: dict) -> None:
     validate_coverage(current["type"], current["coverage_start"], current["coverage_end"])
     set_clause = ", ".join(f"{key} = ?" for key in updates)
     conn.execute(f"UPDATE transactions SET {set_clause} WHERE id = ?", [*updates.values(), id_])
+
+
+def update_transaction(transaction_id: int, changes: dict) -> dict:
+    _update_transactions([transaction_id], changes)
+    result = get_transaction(transaction_id)
+    if result is None:
+        raise TransactionNotFound(f"Transaction #{transaction_id} does not exist")
+    return result
+
+
+def update_transactions(ids: list[int], fields: dict) -> int:
+    updates = dict(fields)
+    if "category" in updates or "subcategory" in updates:
+        updates["reviewed"] = True
+    return _update_transactions(ids, updates)
+
+
+def _update_transactions(ids: list[int], fields: dict) -> int:
+    try:
+        with closing(connect()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            for id_ in dict.fromkeys(ids):
+                _write_transaction(conn, id_, fields)
+    except LookupError as exc:
+        raise TransactionNotFound(str(exc)) from exc
+    except ValueError as exc:
+        raise TransactionConflict(str(exc)) from exc
+    return len(set(ids))
 
 
 def _validate_financial_links(conn, current: dict) -> None:

@@ -122,14 +122,6 @@ def create_tables(connection: sqlite3.Connection) -> None:
         )
     """)
     connection.execute("""
-        CREATE TABLE IF NOT EXISTS diet_ingredients (
-            id              INTEGER PRIMARY KEY AUTOINCREMENT,
-            food_id         INTEGER NOT NULL REFERENCES diet_foods(id)
-                            ON DELETE CASCADE,
-            ingredient_name TEXT NOT NULL
-        )
-    """)
-    connection.execute("""
         CREATE TABLE IF NOT EXISTS subscriptions (
             id                      INTEGER PRIMARY KEY AUTOINCREMENT,
             name                    TEXT NOT NULL,
@@ -174,14 +166,6 @@ def create_tables(connection: sqlite3.Connection) -> None:
         )
     """)
     connection.execute("""
-        CREATE TABLE IF NOT EXISTS batch_submissions (
-            submission_id TEXT PRIMARY KEY,
-            payload_hash  TEXT NOT NULL,
-            record_count  INTEGER NOT NULL,
-            created_at    TEXT DEFAULT (datetime('now', 'localtime'))
-        )
-    """)
-    connection.execute("""
         CREATE TABLE IF NOT EXISTS idempotency_keys (
             idempotency_key TEXT PRIMARY KEY,
             operation       TEXT NOT NULL,
@@ -195,25 +179,6 @@ def create_tables(connection: sqlite3.Connection) -> None:
             month                  TEXT PRIMARY KEY,
             amortized_budget_cents INTEGER,
             cash_budget_cents      INTEGER
-        )
-    """)
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS notes (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            title         TEXT NOT NULL DEFAULT '',
-            content       TEXT NOT NULL CHECK(length(trim(content)) > 0),
-            recorded_date TEXT NOT NULL,
-            created_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-            updated_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
-        )
-    """)
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS note_event_dates (
-            id         INTEGER PRIMARY KEY AUTOINCREMENT,
-            note_id    INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
-            start_date TEXT NOT NULL,
-            end_date   TEXT NOT NULL,
-            CHECK(start_date <= end_date)
         )
     """)
 
@@ -230,9 +195,6 @@ def create_indexes(connection: sqlite3.Connection) -> None:
            ON transactions(subscription_id)""",
         """CREATE INDEX IF NOT EXISTS idx_planned_expenses_transaction
            ON planned_expenses(transaction_id)""",
-        "CREATE INDEX IF NOT EXISTS idx_notes_recorded_date ON notes(recorded_date DESC, id DESC)",
-        """CREATE INDEX IF NOT EXISTS idx_note_event_dates_note
-           ON note_event_dates(note_id, start_date, end_date)""",
     ):
         connection.execute(statement)
 
