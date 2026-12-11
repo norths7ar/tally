@@ -9,6 +9,7 @@ from string import Template
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.jobs import matching, store
+from backend.jobs.analysis_input import analysis_input, input_fingerprint
 from backend.jobs.models import (
     Encounter,
     JobDetail,
@@ -138,15 +139,13 @@ def analyze(claim: store.Claim) -> None:
             if inputs.greeting_enabled
             else "本次不生成招呼语，greeting 返回 null。"
         )
-        fields = inputs.job.model_dump(mode="json", include=set(JobFields.model_fields))
-        role_context = {
-            **fields,
-            "encounter": inputs.encounter.model_dump(mode="json", exclude={"id", "raw_jd"}),
-        }
+        factual_input = analysis_input(
+            inputs.profile, inputs.job, inputs.encounter, inputs.greeting_enabled
+        )
         prompt = Template(snapshot.extraction_config()["prompts"]["job_matcher"]).substitute(
-            profile=_json(_profile_data(inputs.profile)),
-            jd=_json(inputs.encounter.raw_jd),
-            role_context=_json(role_context),
+            profile=_json(factual_input["profile"]),
+            jd=_json(factual_input["jd"]),
+            role_context=_json(factual_input["role_context"]),
             greeting_instruction=invitation,
         )
         with LLMClient(config, snapshot.api_key) as client:
@@ -161,7 +160,9 @@ def analyze(claim: store.Claim) -> None:
     if not inputs.greeting_enabled or not result.greeting:
         result.greeting = None
     store.finish_operation(
-        claim, result=result.model_dump(), fingerprint=store.profile_fingerprint(inputs.profile)
+        claim,
+        result=result.model_dump(),
+        analysis_fingerprint=input_fingerprint(factual_input),
     )
 
 
@@ -243,7 +244,9 @@ def copy_context(profile: Profile, job: JobDetail) -> str:
     if not job.analyses:
         sections.append("暂无已完成分析")
     for index, analysis in enumerate(job.analyses):
-        stale = "（个人档案已更新，请重新评估）" if index == 0 and job.analysis_stale else ""
+        stale = (
+            "（分析依据已变化或未记录，请重新评估）" if index == 0 and job.analysis_stale else ""
+        )
         sections.append(
             f"### {analysis.created_at}{stale}\n\n"
             f"匹配度：{analysis.match_level}\n\n{analysis.verdict}\n\n"

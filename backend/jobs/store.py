@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from backend.db import connect, hash_payload
 from backend.jobs import matching
+from backend.jobs.analysis_input import analysis_input, input_fingerprint
 from backend.jobs.docx import clean_filename
 from backend.jobs.models import (
     Analysis,
@@ -161,6 +162,13 @@ def init_db() -> None:
     with closing(connect(jobs_database_path())) as conn:
         conn.executescript(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
         _migrate_job_statuses(conn)
+        if "first_contact_at" not in {row[1] for row in conn.execute("PRAGMA table_info(jobs)")}:
+            conn.execute("ALTER TABLE jobs ADD COLUMN first_contact_at TEXT")
+        if "input_fingerprint" not in {
+            row[1] for row in conn.execute("PRAGMA table_info(operations)")
+        }:
+            conn.execute("ALTER TABLE operations ADD COLUMN input_fingerprint TEXT")
+        conn.commit()
 
 
 @contextmanager
@@ -185,10 +193,6 @@ def _profile(conn: Connection) -> Profile:
 def get_profile() -> Profile:
     with _connection() as conn:
         return _profile(conn)
-
-
-def profile_fingerprint(profile: Profile) -> str:
-    return hash_payload([profile.resume_text, profile.supplemental_notes])
 
 
 def save_profile(body: ProfileWrite) -> Profile:
@@ -224,15 +228,22 @@ SELECT jobs.*,
     (SELECT count(*) FROM encounters WHERE encounters.job_id = jobs.id) AS encounter_count,
     (SELECT max(date) FROM encounters WHERE encounters.job_id = jobs.id) AS latest_encounter_date,
     latest.id AS analysis_id, latest.result_json AS analysis_json,
-    latest.completed_at AS analysis_created_at, latest.profile_fingerprint,
-    (SELECT jd_hash FROM encounters WHERE id = latest.encounter_id) AS analysis_jd_hash,
-    (SELECT e.jd_hash FROM encounters e
-     LEFT JOIN browser_visits v ON v.encounter_id = e.id
-     WHERE e.job_id = jobs.id
-     ORDER BY e.date DESC, v.observed_at DESC, e.id DESC LIMIT 1) AS latest_jd_hash,
+    latest.completed_at AS analysis_created_at, latest.input_fingerprint,
+    current_encounter.greeting_enabled AS current_greeting_enabled,
+    json_object('id', current_encounter.id, 'date', current_encounter.date,
+        'platform', current_encounter.platform, 'contact', current_encounter.contact,
+        'salary', current_encounter.salary, 'raw_jd', current_encounter.raw_jd,
+        'notes', current_encounter.notes, 'observed_at', current_visit.observed_at,
+        'source_url', current_visit.source_url) AS current_encounter_json,
     attempt.status AS attempt_status, attempt.error AS attempt_error,
     attempt.expires_at AS attempt_expires_at
 FROM jobs
+LEFT JOIN encounters AS current_encounter ON current_encounter.id = (
+    SELECT e.id FROM encounters e LEFT JOIN browser_visits v ON v.encounter_id = e.id
+    WHERE e.job_id = jobs.id
+    ORDER BY e.date DESC, v.observed_at DESC, e.id DESC LIMIT 1
+)
+LEFT JOIN browser_visits AS current_visit ON current_visit.encounter_id = current_encounter.id
 LEFT JOIN operations AS latest ON latest.id = (
     SELECT id FROM operations
     WHERE job_id = jobs.id AND kind = 'analysis' AND status = 'complete'
@@ -245,14 +256,22 @@ LEFT JOIN operations AS attempt ON attempt.id = (
 """
 
 
-def _summary(row: Row, fingerprint: str) -> JobSummary:
+def _summary(row: Row, profile: Profile) -> JobSummary:
     analysis = None
+    stale = False
     if row["analysis_id"] is not None:
         analysis = Analysis(
             id=row["analysis_id"],
             created_at=row["analysis_created_at"],
             **json.loads(row["analysis_json"]),
         )
+        current_input = analysis_input(
+            profile,
+            JobFields.model_validate({name: row[name] for name in _FIELD_NAMES}),
+            Encounter.model_validate_json(row["current_encounter_json"]),
+            bool(row["current_greeting_enabled"]),
+        )
+        stale = row["input_fingerprint"] != input_fingerprint(current_input)
     status = row["attempt_status"] or "none"
     error = row["attempt_error"] or ""
     if status == "pending" and row["attempt_expires_at"] <= time.time():
@@ -265,11 +284,7 @@ def _summary(row: Row, fingerprint: str) -> JobSummary:
         latest_analysis=analysis,
         analysis_status=status,
         analysis_error=error,
-        analysis_stale=analysis is not None
-        and (
-            fingerprint != row["profile_fingerprint"]
-            or row["analysis_jd_hash"] != row["latest_jd_hash"]
-        ),
+        analysis_stale=stale,
     )
 
 
@@ -324,18 +339,18 @@ def list_jobs(
     clause = " WHERE " + " AND ".join(filters) if filters else ""
     with _connection() as conn:
         conn.create_function("contains_folded", 2, _contains_folded, deterministic=True)
-        fingerprint = profile_fingerprint(_profile(conn))
+        profile = _profile(conn)
         rows = conn.execute(
             _SUMMARY_SQL + clause + " ORDER BY latest_encounter_date DESC, jobs.id DESC", parameters
         )
-        return [_summary(row, fingerprint) for row in rows]
+        return [_summary(row, profile) for row in rows]
 
 
 def _job_detail(conn: Connection, job_id: int) -> JobDetail:
     row = conn.execute(_SUMMARY_SQL + " WHERE jobs.id = ?", (job_id,)).fetchone()
     if row is None:
         raise NotFound("找不到这个岗位")
-    summary = _summary(row, profile_fingerprint(_profile(conn)))
+    summary = _summary(row, _profile(conn))
     encounters = [
         Encounter.model_validate(dict(encounter))
         for encounter in conn.execute(
@@ -425,6 +440,12 @@ def update_job(job_id: int, body: JobUpdate) -> JobDetail:
             {**{name: row[name] for name in _FIELD_NAMES}, **body.model_dump(exclude_unset=True)}
         )
         data = _job_fields(fields)
+        if (
+            row["status"] != "已联系"
+            and fields.status == "已联系"
+            and row["first_contact_at"] is None
+        ):
+            data["first_contact_at"] = datetime.now(UTC).isoformat()
         updates = ", ".join(f"{name} = :{name}" for name in data)
         conn.execute(f"UPDATE jobs SET {updates} WHERE id = :id", {**data, "id": job_id})
         return _job_detail(conn, job_id)
@@ -434,10 +455,10 @@ def _intake_summary(conn: Connection, row: Row) -> Intake:
     candidate_ids = json.loads(row["candidate_ids_json"])
     candidates = []
     if candidate_ids:
-        fingerprint = profile_fingerprint(_profile(conn))
+        profile = _profile(conn)
         marks = ",".join("?" for _ in candidate_ids)
         found = {
-            candidate["id"]: _summary(candidate, fingerprint)
+            candidate["id"]: _summary(candidate, profile)
             for candidate in conn.execute(
                 _SUMMARY_SQL + f" WHERE jobs.id IN ({marks})", candidate_ids
             )
@@ -632,6 +653,8 @@ def _new_operation(
 
 def _insert_job(conn: Connection, fields: JobFields) -> int:
     data = _job_fields(fields)
+    if fields.status == "已联系":
+        data["first_contact_at"] = datetime.now(UTC).isoformat()
     columns = ", ".join(data)
     values = ", ".join(f":{name}" for name in data)
     return conn.execute(
@@ -964,18 +987,18 @@ def finish_operation(
     claim: Claim,
     *,
     result: dict | str | None = None,
-    fingerprint: str | None = None,
+    analysis_fingerprint: str | None = None,
     error: str = "",
 ) -> bool:
     with _connection(write=True) as conn:
         updated = conn.execute(
             """UPDATE operations SET status = ?, error = ?, claim_token = NULL, expires_at = NULL,
-                 profile_fingerprint = ?, result_json = ?, completed_at = ?
+                 input_fingerprint = ?, result_json = ?, completed_at = ?
                WHERE id = ? AND status = 'pending' AND claim_token = ?""",
             (
                 "failed" if error else "complete",
                 error,
-                fingerprint,
+                analysis_fingerprint,
                 _json(result) if not error else None,
                 _now() if not error else None,
                 claim.id,
@@ -988,3 +1011,14 @@ def finish_operation(
 def context_input(job_id: int) -> tuple[Profile, JobDetail]:
     with _connection() as conn:
         return _profile(conn), _job_detail(conn, job_id)
+
+
+def application_counts() -> dict[str, int]:
+    """Count contacted jobs; historical contacts without a timestamp are not dated."""
+    with _connection() as conn:
+        row = conn.execute(
+            """SELECT COUNT(*) AS total,
+                      COALESCE(SUM(date(first_contact_at, '+8 hours') = date('now', '+8 hours')), 0) AS today
+               FROM jobs WHERE status = '已联系'"""
+        ).fetchone()
+        return {"today_applications": row["today"], "total_applications": row["total"]}

@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     city TEXT NOT NULL,
     salary TEXT NOT NULL,
     status TEXT NOT NULL CHECK(status IN ('待决定', '已联系', '已跳过')),
+    first_contact_at TEXT,
     notes TEXT NOT NULL,
     is_headhunter INTEGER NOT NULL CHECK(is_headhunter IN (0, 1)),
     headhunter_agency TEXT NOT NULL
@@ -93,7 +94,7 @@ CREATE TABLE IF NOT EXISTS operations (
     claim_token TEXT,
     expires_at REAL,
     encounter_id INTEGER,
-    profile_fingerprint TEXT,
+    input_fingerprint TEXT,
     result_json TEXT,
     question TEXT,
     created_at TEXT NOT NULL,

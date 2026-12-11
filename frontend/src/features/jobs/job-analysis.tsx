@@ -57,7 +57,7 @@ export function JobAnalysisPanel({
       </Flex>
       {job.analysis_stale && (
         <Text as="p" size="2" color="gray">
-          求职资料已更新，当前结论来自此前的分析。
+          分析依据已变化或未记录，请重新评估；此前结论仍保留。
         </Text>
       )}
       <JobError
