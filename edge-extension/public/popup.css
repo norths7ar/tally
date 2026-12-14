@@ -334,7 +334,10 @@ summary {
 .delivery-header h2 {
   margin: 0;
 }
-#view-conversation {
+.delivery-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   flex-shrink: 0;
 }
 .delivery details {

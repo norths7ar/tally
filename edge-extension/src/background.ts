@@ -370,6 +370,10 @@ async function handle(
     }
     return { ok: true, state: tabState(tabId) };
   }
+  if (message.type === "dismiss-delivery") {
+    await deliveries.dismiss(message.deliveryId);
+    return { ok: true, state: tabState(tabId) };
+  }
   if (message.type === "update-job") return updateJob(message);
   if (message.type === "send-greeting") {
     const state = tabState(tabId);
@@ -455,7 +459,7 @@ async function handle(
             updatingJobs.size ||
             deliveries.busy
           )
-            throw new Error("请先完成待保存记录和分析，再切换 Tally 地址。");
+            throw new Error("请先完成待保存记录和分析，再切换拾记地址。");
           stored.origin = origin;
           tabs = {};
         }

@@ -7,6 +7,7 @@ import { normalizeSalary } from "./salary.js";
 import { JobWriteQueue, type FieldDraft } from "./editor.js";
 import type { ChatTarget } from "./send-page.js";
 import { readRenamedStorage } from "./renamed-storage.js";
+import { deliveryActive, deliveryNoticeRemaining } from "./send-contracts.js";
 
 function element<T extends HTMLElement>(id: string, type: { new (): T }): T {
   const found = document.getElementById(id);
@@ -29,6 +30,8 @@ let current: PanelState | undefined;
 let renderedState = "";
 let renderedJob = "";
 let renderedDelivery = "";
+let deliveryNoticeTimer: number | undefined;
+let dismissingDelivery: string | undefined;
 let polling = false;
 let disposed = false;
 let supportedPage = false;
@@ -219,19 +222,19 @@ function render(value: PanelState) {
     renderedDelivery = delivery?.id ?? "";
     messageAt("delivery-link-status", "");
   }
-  const deliveryBusy = Boolean(
-    delivery && ["opening", "verifying", "sending"].includes(delivery.phase),
-  );
-  const showDelivery = Boolean(
-    bossPage &&
-    delivery &&
-    (deliveryBusy ||
-      delivery.sourceTabId === targetTab ||
-      delivery.workTabId === targetTab ||
-      delivery.chatTabId === targetTab ||
-      delivery.jobUrl === snapshot?.jobUrl),
-  );
+  const deliveryBusy = Boolean(delivery && deliveryActive(delivery.phase));
+  const remaining = delivery ? deliveryNoticeRemaining(delivery) : 0;
+  const showDelivery = bossPage && remaining > 0;
+  window.clearTimeout(deliveryNoticeTimer);
+  deliveryNoticeTimer = undefined;
+  if (showDelivery && Number.isFinite(remaining)) {
+    deliveryNoticeTimer = window.setTimeout(() => {
+      if (current && !disposed) render(current);
+    }, remaining);
+  }
   el("delivery").hidden = !showDelivery;
+  button("dismiss-delivery").hidden = deliveryBusy;
+  button("dismiss-delivery").disabled = dismissingDelivery === delivery?.id;
   button("view-conversation").hidden =
     delivery?.chatTabId === undefined && delivery?.workTabId === undefined;
   button("view-conversation").textContent =
@@ -461,7 +464,7 @@ function captureJob(): JobTarget {
   };
 }
 function assertTargetOrigin(target: JobTarget) {
-  if (connectedOrigin !== target.origin) throw new Error("Tally 地址已变化，请回到原岗位重试。");
+  if (connectedOrigin !== target.origin) throw new Error("拾记地址已变化，请回到原岗位重试。");
 }
 function updateJob(
   target: JobTarget,
@@ -768,6 +771,26 @@ action(
   },
   "copy-status",
 );
+button("dismiss-delivery").addEventListener("click", () => {
+  const delivery = current?.delivery;
+  if (!delivery || deliveryActive(delivery.phase) || dismissingDelivery) return;
+  dismissingDelivery = delivery.id;
+  messageAt("delivery-link-status", "");
+  if (current) render(current);
+  void command("dismiss-delivery", { deliveryId: delivery.id })
+    .catch((error: unknown) => {
+      if (current?.delivery?.id === delivery.id)
+        messageAt(
+          "delivery-link-status",
+          error instanceof Error ? error.message : "关闭提示失败，请重试。",
+          true,
+        );
+    })
+    .finally(() => {
+      dismissingDelivery = undefined;
+      if (current) render(current);
+    });
+});
 action(
   "view-conversation",
   async () => {
@@ -913,6 +936,7 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
 });
 window.addEventListener("pagehide", () => {
   disposed = true;
+  window.clearTimeout(deliveryNoticeTimer);
 });
 window.addEventListener("focus", () => {
   void poll();

@@ -23,6 +23,7 @@ export interface PanelState {
   events: Array<{ at: string; message: string }>;
 }
 export type PanelCommand =
+  | { type: "dismiss-delivery"; tabId: number; deliveryId: string }
   | { type: "retry-visit" | "discard-visit"; tabId: number; requestId: string }
   | { type: "attach" | "state" | "retry" | "refresh"; tabId: number }
   | { type: "analyze"; tabId: number; jobId: number }

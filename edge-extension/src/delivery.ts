@@ -104,7 +104,7 @@ export class DeliveryController {
         item.message = "发送流程已中断，结果未确认；请在 BOSS 核对，不会自动重发。";
         item.updatedAt = new Date().toISOString();
       } else if (item.phase === "sent" && !item.statusRecorded) {
-        item.message = "消息已发送，Tally 联系状态未确认，请核对。";
+        item.message = "消息已发送，拾记联系状态未确认，请核对。";
       }
     }
     await this.persist();
@@ -122,11 +122,26 @@ export class DeliveryController {
     return this.reserving || this.journal.some((item) => deliveryActive(item.phase));
   }
 
+  async dismiss(id: string): Promise<void> {
+    await this.ready;
+    const item = this.journal.find((entry) => entry.id === id);
+    if (!item || deliveryActive(item.phase) || item.dismissed) return;
+    item.dismissed = true;
+    try {
+      await this.persist();
+    } catch (error) {
+      delete item.dismissed;
+      throw error;
+    }
+  }
+
   private async persist() {
     await chrome.storage.local.set({ tallyDeliveries: this.journal });
   }
 
   private async change(item: DeliveryState, phase: DeliveryState["phase"], message: string) {
+    // A subsequent outcome (including contact-save failure) needs its own notice.
+    delete item.dismissed;
     item.phase = phase;
     item.message = message;
     item.updatedAt = new Date().toISOString();
@@ -374,7 +389,7 @@ export class DeliveryController {
         await this.change(
           item,
           "sent",
-          "已发送，但 Tally 联系状态保存失败；请在 Tally 手动标记，不要重发消息。",
+          "已发送，但拾记联系状态保存失败；请在拾记手动标记，不要重发消息。",
         );
       }
     } catch (error) {

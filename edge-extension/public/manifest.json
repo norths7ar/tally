@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Tally · 求职跟随",
+  "name": "拾记 · 求职跟随",
   "description": "跟随 BOSS 岗位、记录历史、手动分析，审阅确认后发送招呼语。",
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
   "version": "0.7.3",
   "permissions": ["scripting", "sidePanel", "storage", "clipboardWrite", "alarms"],
   "host_permissions": [
@@ -24,7 +25,7 @@
     }
   ],
   "side_panel": { "default_path": "popup.html" },
-  "action": { "default_title": "显示 / 隐藏求职侧栏" },
+  "action": { "default_title": "拾记 · 显示 / 隐藏求职侧栏" },
   "commands": {
     "_execute_action": {
       "suggested_key": { "default": "Alt+Shift+J" }

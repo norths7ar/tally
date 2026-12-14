@@ -16,7 +16,14 @@ export interface DeliveryState {
   workTabId?: number;
   chatTabId?: number;
   statusRecorded?: boolean;
+  dismissed?: boolean;
 }
 
 export const deliveryActive = (phase: DeliveryPhase) =>
   phase === "opening" || phase === "verifying" || phase === "sending";
+
+export function deliveryNoticeRemaining(item: DeliveryState, now = Date.now()): number {
+  if (item.dismissed) return 0;
+  if (item.phase !== "sent" || !item.statusRecorded) return Infinity;
+  return Math.max(0, Date.parse(item.updatedAt) + 10000 - now);
+}

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Tally · 求职跟随</title>
+    <title>拾记 · 求职跟随</title>
     <link rel="stylesheet" href="popup.css" />
     <script type="module" src="popup.js"></script>
   </head>
@@ -27,7 +27,12 @@
       <section id="delivery" class="delivery" aria-label="发送进度" hidden>
         <div class="delivery-header">
           <h2 id="delivery-heading"></h2>
-          <button id="view-conversation" class="quiet" hidden>查看会话 ↗</button>
+          <div class="delivery-actions">
+            <button id="view-conversation" class="quiet" hidden>查看会话 ↗</button>
+            <button id="dismiss-delivery" class="icon-button" aria-label="关闭发送提示" hidden>
+              ×
+            </button>
+          </div>
         </div>
         <p id="delivery-target" class="muted"></p>
         <p id="delivery-message" role="status" aria-live="polite"></p>
@@ -179,7 +184,7 @@
           <a id="tally-job" class="tool-button" target="_blank" rel="noreferrer" hidden
             >查看岗位 ↗</a
           >
-          <button id="open-tally" class="quiet" disabled>打开 Tally</button>
+          <button id="open-tally" class="quiet" disabled>打开拾记</button>
         </div>
         <p class="shortcut-row"><span>开关侧栏 · 默认快捷键</span><kbd>Alt + Shift + J</kbd></p>
         <details id="source-details">
@@ -193,7 +198,7 @@
         </details>
         <details id="connection">
           <summary>连接与设置</summary>
-          <label for="tally-url">Tally 地址</label>
+          <label for="tally-url">拾记地址</label>
           <div class="connection-row">
             <input id="tally-url" type="url" value="http://127.0.0.1:18080" />
             <button id="connect" disabled>连接</button>
