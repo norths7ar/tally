@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import "@/components/app-shell.css";
 import {
   BarChart3,
@@ -40,14 +41,7 @@ export function AppShell({ children, onLogout }: AppShellProps) {
   return (
     <div className="app-shell">
       <aside className="app-sidebar">
-        <div className="app-brand">
-          <span className="app-brand-mark" aria-hidden="true">
-            T
-          </span>
-          <span>
-            Tally<small>日常，自有脉络</small>
-          </span>
-        </div>
+        <Brand />
         <nav className="app-navigation">
           {navigation.map(({ to, label, icon: Icon }) => (
             <NavItem
@@ -66,7 +60,7 @@ export function AppShell({ children, onLogout }: AppShellProps) {
       </aside>
       <div className="app-main">
         <header className="app-mobile-header">
-          <span className="section-title">Tally</span>
+          <Brand />
           <Button size="sm" variant="ghost" onClick={onLogout}>
             退出
           </Button>

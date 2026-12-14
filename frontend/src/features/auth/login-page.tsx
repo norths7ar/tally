@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import "@/features/auth/login-page.css";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
@@ -22,7 +23,9 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
         className="login-panel"
         onSubmit={handleSubmit(({ password }) => login.mutate(password))}
       >
-        <h1 className="login-title">Tally</h1>
+        <h1>
+          <Brand />
+        </h1>
         <p className="login-description">登录后访问你的记录</p>
         <label className="login-label" htmlFor="password">
           密码

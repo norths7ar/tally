@@ -1,13 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="16" fill="#1c1917" />
-  <text
-    x="32"
-    y="33.5"
-    text-anchor="middle"
-    dominant-baseline="central"
-    fill="#fafaf9"
-    font-family="'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif"
-    font-size="38"
-    font-weight="600"
-  >T</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <clipPath id="front">
+      <path d="M10 88V16Q10 5 21 5H74Q83 5 83 14V71Q83 80 74 80H19Q10 80 10 88Z" />
+    </clipPath>
+  </defs>
+  <g transform="matrix(.96 .13 -.19 .91 12 -2)">
+    <path fill="#194eaf" d="M10 87V20Q10 10 21 10H77Q91 10 91 23V86Q91 96 81 96H21Q10 96 10 87Z" />
+    <path fill="#fff8e8" d="M13 85Q13 76 22 76L79 10Q87 11 87 21V83Q87 91 79 91H20Q13 91 13 85Z" />
+    <path fill="#ff932c" d="M25 85H37V102L31 98L25 102Z" />
+    <path d="M10 88V16Q10 5 21 5H74Q83 5 83 14V71Q83 80 74 80H19Q10 80 10 88Z" fill="#2862d1" />
+    <g clip-path="url(#front)">
+      <path fill="#153f97" opacity="0.28" d="M8 4H24V90H8Z" />
+      <path fill="#153f97" d="M22 4H25V82H22Z" />
+    </g>
+  </g>
 </svg>

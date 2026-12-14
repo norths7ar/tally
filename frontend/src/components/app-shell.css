@@ -22,38 +22,14 @@
   }
 }
 
-.app-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 36px;
-  padding-inline: var(--space-2);
-  font-size: 24px;
-  line-height: 1.75rem;
-  font-weight: 600;
-  color: var(--brand-ink);
-  font-family: var(--heading-font);
-  letter-spacing: 0.08em;
+.app-sidebar .shiji-brand {
+  margin: 0 var(--space-2) 36px;
 }
 
-.app-brand small {
-  display: block;
-  margin-top: 4px;
-  font: 11px/1.6 var(--default-font-family);
-  letter-spacing: 0.12em;
-  color: #707070;
+.app-mobile-header .shiji-brand {
+  font-size: 20px;
 }
-.app-brand-mark {
-  display: grid;
-  place-items: center;
-  width: 43px;
-  height: 48px;
-  border-radius: 14px 14px 14px 4px;
-  background: var(--brand-ink);
-  color: #e6e6e6;
-  box-shadow: 0 5px 12px #4d4d4d22;
-  font-size: 25px;
-}
+
 .navigation-section {
   padding: 18px 12px 8px;
   color: #7d7d7d;

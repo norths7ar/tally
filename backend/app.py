@@ -94,7 +94,7 @@ async def lifespan(_: FastAPI):
 
 
 def create_app() -> FastAPI:
-    application = FastAPI(title="Tally API", lifespan=lifespan)
+    application = FastAPI(title="拾记 API", lifespan=lifespan)
 
     @application.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError):
