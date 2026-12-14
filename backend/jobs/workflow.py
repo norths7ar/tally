@@ -3,7 +3,6 @@
 import json
 from collections.abc import AsyncIterator
 from contextlib import aclosing
-from dataclasses import replace
 from string import Template
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -19,7 +18,7 @@ from backend.jobs.models import (
     QuestionDelta,
 )
 from backend.jobs.prompts import GREETING_GUIDANCE, QUESTION_SYSTEM_PROMPT
-from backend.llm import LLMClient, LLMConfig, LLMError
+from backend.llm import LLMClient, LLMError
 from backend.settings.store import ExtractionSnapshot, load_extraction_snapshot
 
 _SYSTEM = (
@@ -57,15 +56,6 @@ def _profile_data(profile: Profile) -> dict[str, str]:
     return {"resume_text": profile.resume_text, "private_notes": profile.supplemental_notes}
 
 
-def _thinking(config: LLMConfig) -> LLMConfig:
-    return replace(
-        config,
-        thinking="enabled",
-        max_tokens=max(config.max_tokens, 4_096),
-        timeout=max(config.timeout, 120),
-    )
-
-
 def _model_snapshot() -> ExtractionSnapshot:
     try:
         return load_extraction_snapshot()
@@ -82,12 +72,13 @@ def extract(claim: store.Claim) -> None:
 
     try:
         snapshot = _model_snapshot()
-        if not store.renew_claim(claim, snapshot.llm.timeout):
+        model = snapshot.for_task("job_extractor")
+        if not store.renew_claim(claim, model.llm.timeout):
             return
         prompt = Template(snapshot.extraction_config()["prompts"]["job_extractor"]).substitute(
             jd=_json(encounter.raw_jd), platform=_json(encounter.platform)
         )
-        with LLMClient(snapshot.llm, snapshot.api_key) as client:
+        with LLMClient(model.llm, model.api_key) as client:
             output = _Extracted.model_validate(client.invoke(_SYSTEM, prompt))
     except LLMError as exc:
         store.finish_intake(claim, encounter, error=str(exc))
@@ -130,8 +121,8 @@ def analyze(claim: store.Claim) -> None:
     assert inputs.encounter is not None
     try:
         snapshot = _model_snapshot()
-        config = _thinking(snapshot.llm)
-        if not store.renew_claim(claim, config.timeout):
+        model = snapshot.for_task("job_matcher")
+        if not store.renew_claim(claim, model.llm.timeout):
             return
         invitation = (
             "若岗位匹配且值得联系，根据平台生成一条自然、简洁且可直接复制的开场招呼语；"
@@ -148,7 +139,7 @@ def analyze(claim: store.Claim) -> None:
             role_context=_json(factual_input["role_context"]),
             greeting_instruction=invitation,
         )
-        with LLMClient(config, snapshot.api_key) as client:
+        with LLMClient(model.llm, model.api_key) as client:
             result = _Evaluation.model_validate(client.invoke(_SYSTEM + invitation, prompt))
     except LLMError as exc:
         store.finish_operation(claim, error=str(exc))
@@ -175,8 +166,8 @@ async def answer(claim: store.Claim) -> AsyncIterator[QuestionDelta]:
         raise LLMError(error)
     try:
         snapshot = _model_snapshot()
-        config = _thinking(snapshot.llm)
-        if not store.renew_claim(claim, config.timeout):
+        model = snapshot.for_task("job_followup")
+        if not store.renew_claim(claim, model.llm.timeout):
             raise store.Conflict("这个追问已由其他请求处理，请刷新岗位")
         context = {
             "profile": _profile_data(inputs.profile),
@@ -191,7 +182,7 @@ async def answer(claim: store.Claim) -> AsyncIterator[QuestionDelta]:
             {"role": "user", "content": inputs.question},
         ]
         parts: list[str] = []
-        with LLMClient(config, snapshot.api_key) as client:
+        with LLMClient(model.llm, model.api_key) as client:
             async with aclosing(client.stream_messages(messages)) as stream:
                 async for delta in stream:
                     if delta.type == "text":

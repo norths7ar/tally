@@ -1,12 +1,21 @@
 """Validated application settings; secrets never appear in public responses."""
 
 from string import Template
-from typing import Literal
+from typing import Annotated, Self
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from backend.constants import TRANSACTION_TYPES
+from backend.llm import ReasoningEffort
 
 
 class SettingsModel(BaseModel):
@@ -92,22 +101,14 @@ class PromptSettingsUpdate(SettingsModel):
     prompts: PromptOverrides
 
 
-class ModelSettings(SettingsModel):
-    protocol: Literal["openai_responses"]
-    thinking: Literal["default", "disabled", "enabled"]
-    base_url: str = Field(min_length=1)
-    model: str = Field(min_length=1)
-    temperature: float = Field(ge=0, le=2)
-    max_tokens: int = Field(gt=0)
-    timeout: float = Field(gt=0)
-    confidence_threshold: float = Field(ge=0, le=1)
+NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+MODEL_TASKS = (*PROMPT_PLACEHOLDERS, "job_followup")
 
-    @field_validator("base_url", "model")
-    @classmethod
-    def nonblank(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("不能为空")
-        return value.strip()
+
+class ConnectionFields(SettingsModel):
+    id: NonBlank
+    name: NonBlank
+    base_url: NonBlank
 
     @field_validator("base_url")
     @classmethod
@@ -117,7 +118,74 @@ class ModelSettings(SettingsModel):
             raise ValueError("模型地址必须是 HTTP 或 HTTPS 地址")
         if parsed.username or parsed.password or parsed.query or parsed.fragment:
             raise ValueError("模型地址不能包含凭据、查询参数或片段")
+        if parsed.port == 0:
+            raise ValueError("模型地址端口无效")
         return value.rstrip("/")
+
+
+class ModelConnection(ConnectionFields):
+    api_key_configured: bool
+
+
+class ModelDiscovery(ConnectionFields):
+    api_key: str | None = Field(default=None, repr=False)
+
+
+class ModelCatalog(SettingsModel):
+    models: list[str]
+
+
+class ModelPreset(SettingsModel):
+    id: NonBlank
+    name: NonBlank
+    connection_id: NonBlank
+    model: NonBlank
+    thinking: ReasoningEffort
+    temperature: float | None = Field(ge=0, le=2)
+    max_tokens: int = Field(gt=0)
+    timeout: float = Field(gt=0)
+
+
+class ModelTest(SettingsModel):
+    preset: ModelPreset
+
+
+class ModelTestResult(SettingsModel):
+    ok: bool
+
+
+class ModelSettings(SettingsModel):
+    connections: list[ModelConnection]
+    presets: list[ModelPreset]
+    default_preset_id: str
+    assignments: dict[str, str]
+    confidence_threshold: float = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def references(self) -> Self:
+        connections = {c.id for c in self.connections}
+        presets = {p.id for p in self.presets}
+        if len(connections) != len(self.connections) or len(presets) != len(self.presets):
+            raise ValueError("连接和模型配置的 ID 不能重复")
+        if len({c.name.casefold() for c in self.connections}) != len(self.connections):
+            raise ValueError("连接名称已被使用")
+        if len({p.name.casefold() for p in self.presets}) != len(self.presets):
+            raise ValueError("模型配置名称已被使用")
+        if any(p.connection_id not in connections for p in self.presets):
+            raise ValueError("模型配置引用了不存在的连接")
+        if self.default_preset_id not in presets or not presets.issuperset(
+            self.assignments.values()
+        ):
+            raise ValueError("默认配置或任务分配引用了不存在的模型配置")
+        if not set(self.assignments).issubset(MODEL_TASKS):
+            raise ValueError("未知的模型任务")
+        return self
+
+    def preset_id(self, task: str) -> str:
+        fallback = self.default_preset_id
+        if task == "job_followup":
+            fallback = self.assignments.get("job_matcher", fallback)
+        return self.assignments.get(task, fallback)
 
 
 class RecordSettings(SettingsModel):
@@ -159,7 +227,6 @@ class SettingsResponse(SettingsModel):
     records: RecordSettings
     prompts: PromptValues
     access: AccessSettings
-    api_key_configured: bool
     data_directory: str
     database_path: str
 
@@ -167,7 +234,7 @@ class SettingsResponse(SettingsModel):
 class ModelSettingsUpdate(SettingsModel):
     revision: str
     model: ModelSettings
-    api_key: str | None = None
+    api_keys: dict[str, str] = Field(default_factory=dict, repr=False)
 
 
 class RecordSettingsUpdate(SettingsModel):
@@ -196,19 +263,44 @@ class StoredSettings(SettingsModel):
     records: RecordSettings
     prompts: PromptSettings
     access: StoredAccess = Field(default_factory=StoredAccess)
-    api_key_encrypted: str = ""
+    encrypted_keys: dict[str, str] = Field(default_factory=dict, repr=False)
     signing_key_encrypted: str = ""
 
 
 DEFAULT_SETTINGS = {
     "model": {
-        "protocol": "openai_responses",
-        "thinking": "disabled",
-        "base_url": "https://api.deepseek.com",
-        "model": "deepseek-flash",
-        "temperature": 0.3,
-        "max_tokens": 8000,
-        "timeout": 60,
+        "connections": [
+            {
+                "id": "primary",
+                "name": "DeepSeek",
+                "base_url": "https://api.deepseek.com",
+                "api_key_configured": False,
+            },
+        ],
+        "presets": [
+            {
+                "id": "daily",
+                "name": "日常记录",
+                "connection_id": "primary",
+                "model": "deepseek-flash",
+                "thinking": "none",
+                "temperature": 0.3,
+                "max_tokens": 8000,
+                "timeout": 60,
+            },
+            {
+                "id": "analysis",
+                "name": "深度分析",
+                "connection_id": "primary",
+                "model": "deepseek-flash",
+                "thinking": "high",
+                "temperature": None,
+                "max_tokens": 8000,
+                "timeout": 120,
+            },
+        ],
+        "default_preset_id": "daily",
+        "assignments": {"job_matcher": "analysis"},
         "confidence_threshold": 0.75,
     },
     "records": {

@@ -5,11 +5,35 @@ import re
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
+from ipaddress import ip_address
 from types import TracebackType
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
 import httpx
+
+ReasoningEffort = Literal["default", "none", "minimal", "low", "medium", "high", "xhigh"]
+LLMInvoke = Callable[[str, str], dict]
+
+
+def is_loopback_url(url: str) -> bool:
+    host = urlsplit(url).hostname or ""
+    if host == "localhost":
+        return True
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def auth_headers(base_url: str, api_key: str) -> dict[str, str]:
+    if not api_key:
+        if is_loopback_url(base_url):
+            return {}
+        raise LLMError("请先在设置中配置模型 API Key")
+    if not api_key.isascii() or any(ord(char) < 32 or ord(char) == 127 for char in api_key):
+        raise LLMError("模型 API Key 格式无效，请检查设置")
+    return {"Authorization": f"Bearer {api_key}"}
 
 
 @dataclass(frozen=True)
@@ -17,10 +41,10 @@ class LLMConfig:
     protocol: Literal["openai_responses"]
     base_url: str
     model: str
-    temperature: float
+    temperature: float | None
     max_tokens: int
     timeout: float
-    thinking: Literal["default", "disabled", "enabled"]
+    thinking: ReasoningEffort
 
 
 class LLMError(RuntimeError):
@@ -57,13 +81,6 @@ class OpenAIResponses:
     def endpoint(self) -> str:
         return self._endpoint
 
-    def auth_headers(self, api_key: str) -> dict[str, str]:
-        if not api_key:
-            raise LLMError("请先在设置中配置模型 API Key")
-        if not api_key.isascii() or any(ord(char) < 32 or ord(char) == 127 for char in api_key):
-            raise LLMError("模型 API Key 格式无效，请检查设置")
-        return {"Authorization": f"Bearer {api_key}"}
-
     def payload(self, messages: list[dict[str, str]]) -> dict[str, object]:
         payload: dict[str, object] = {
             "model": self._config.model,
@@ -71,12 +88,10 @@ class OpenAIResponses:
             "input": messages,
             "store": False,
         }
-        if self._config.thinking != "enabled":
+        if self._config.temperature is not None:
             payload["temperature"] = self._config.temperature
         if self._config.thinking != "default":
-            payload["reasoning"] = {
-                "effort": "high" if self._config.thinking == "enabled" else "none"
-            }
+            payload["reasoning"] = {"effort": self._config.thinking}
         return payload
 
     def parse(self, response: dict) -> str:
@@ -118,7 +133,7 @@ def create_protocol(config: LLMConfig) -> OpenAIResponses:
 
 
 class LLMClient:
-    """Own one HTTP client for a workflow, shared by all its extractors."""
+    """Own HTTP resources for a specific model configuration."""
 
     def __init__(
         self,
@@ -129,7 +144,7 @@ class LLMClient:
         async_transport: httpx.AsyncBaseTransport | None = None,
     ):
         self._protocol = create_protocol(config)
-        self._headers = self._protocol.auth_headers(api_key)
+        self._headers = auth_headers(config.base_url, api_key)
         self._timeout = config.timeout
         self._async_transport = async_transport
         self._http = httpx.Client(

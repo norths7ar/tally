@@ -15,7 +15,7 @@ from backend.constants import (
 from backend.diet.extractor import DietExtractor
 from backend.diet.store import normalize_meal_time, resolve_meal_type
 from backend.ledger.classifier import Classifier
-from backend.llm import LLMClient
+from backend.llm import LLMInvoke
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +30,15 @@ class BatchExtractor:
     RECORD_TYPES = FINANCE_TYPES | {TYPE_MEAL}
     EXPENSE_CATEGORY_ALIASES = {"旅游": "旅行"}
 
-    def __init__(self, config: dict, llm: LLMClient):
+    def __init__(
+        self,
+        config: dict,
+        *,
+        blocks: LLMInvoke,
+        finance: LLMInvoke,
+        expense: LLMInvoke,
+        diet: LLMInvoke,
+    ):
         self.config = config
         self.expense_categories: dict = config.get("支出", {})
         self.income_categories: dict = config.get("收入", {})
@@ -39,14 +47,15 @@ class BatchExtractor:
         self.prompts = config.get("prompts", {})
         self.prompts.setdefault("batch_blocks", DEFAULT_BATCH_BLOCKS)
         self.prompts.setdefault("batch_finance_events", DEFAULT_BATCH_FINANCE_EVENTS)
-        self._llm = llm
-        self._classifier = Classifier(config, llm)
-        self._diet_extractor = DietExtractor(config, llm)
+        self._split_blocks = blocks
+        self._split_finance = finance
+        self._classifier = Classifier(config, expense)
+        self._diet_extractor = DietExtractor(config, diet)
 
     def extract(self, text: str, default_date: str | None = None) -> dict:
         default_date = default_date or date.today().isoformat()
         try:
-            raw = self._llm.invoke(self._build_block_prompt(default_date), text)
+            raw = self._split_blocks(self._build_block_prompt(default_date), text)
             blocks, rejected_blocks = self._normalize_blocks(raw, default_date)
         except Exception as e:
             logger.exception("BatchExtractor.extract failed")
@@ -59,7 +68,7 @@ class BatchExtractor:
                 events.append(self._meal_block_to_event(block))
                 continue
             try:
-                finance_raw = self._llm.invoke(self._build_finance_prompt(block), block["text"])
+                finance_raw = self._split_finance(self._build_finance_prompt(block), block["text"])
                 block_events, block_rejected = self._normalize_events(
                     finance_raw,
                     block["date"],

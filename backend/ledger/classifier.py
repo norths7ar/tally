@@ -3,18 +3,18 @@ import math
 from string import Template
 
 from backend.constants import DEFAULT_CATEGORY, DEFAULT_CONFIDENCE_THRESHOLD
-from backend.llm import LLMClient
+from backend.llm import LLMInvoke
 
 
 class Classifier:
-    def __init__(self, config: dict, llm: LLMClient):
+    def __init__(self, config: dict, invoke: LLMInvoke):
         self.categories: dict = config.get("支出", {})
         self.threshold: float = config.get("llm", {}).get(
             "confidence_threshold", DEFAULT_CONFIDENCE_THRESHOLD
         )
         self.prompts = config.get("prompts", {})
         self.prompts.setdefault("expense_classifier", DEFAULT_EXPENSE_CLASSIFIER)
-        self._llm = llm
+        self._invoke = invoke
 
     def classify(self, description: str, category_hint: str | None = None) -> dict:
         """
@@ -31,7 +31,7 @@ class Classifier:
         """
         forced_category = category_hint if category_hint in self.categories else None
         try:
-            raw = self._llm.invoke(
+            raw = self._invoke(
                 self._build_prompt(forced_category),
                 f"消费描述：{description}",
             )

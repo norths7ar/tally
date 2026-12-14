@@ -1,4 +1,4 @@
-import type { components } from "./schema";
+import type { components, paths } from "./schema";
 
 export type Transaction = components["schemas"]["TransactionResponse"];
 export type TransactionUpdate = components["schemas"]["TransactionUpdate"];
@@ -183,6 +183,14 @@ export const api = {
 
 export type Settings = components["schemas"]["SettingsResponse"];
 export type ModelSettingsUpdate = components["schemas"]["ModelSettingsUpdate"];
+type DiscoverModelsBody =
+  paths["/api/settings/model/discover"]["post"]["requestBody"]["content"]["application/json"];
+type DiscoverModelsResult =
+  paths["/api/settings/model/discover"]["post"]["responses"][200]["content"]["application/json"];
+type TestModelBody =
+  paths["/api/settings/model/test"]["post"]["requestBody"]["content"]["application/json"];
+type TestModelResult =
+  paths["/api/settings/model/test"]["post"]["responses"][200]["content"]["application/json"];
 export type RecordSettingsUpdate = components["schemas"]["RecordSettingsUpdate"];
 export type AccessSettingsUpdate = components["schemas"]["AccessSettingsUpdate"];
 export type PromptSettingsUpdate = components["schemas"]["PromptSettingsUpdate"];
@@ -197,6 +205,16 @@ export const settingsApi = {
   model: (body: ModelSettingsUpdate) =>
     request<Settings>("/api/settings/model", {
       method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  discoverModels: (body: DiscoverModelsBody) =>
+    request<DiscoverModelsResult>("/api/settings/model/discover", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  testModel: (body: TestModelBody) =>
+    request<TestModelResult>("/api/settings/model/test", {
+      method: "POST",
       body: JSON.stringify(body),
     }),
   records: (body: RecordSettingsUpdate) =>

@@ -4,9 +4,10 @@ import hashlib
 import hmac
 import json
 import secrets
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import closing
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from uuid import uuid4
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -20,8 +21,11 @@ from backend.llm import LLMConfig
 from backend.paths import data_directory, database_path
 from backend.settings.models import (
     DEFAULT_SETTINGS,
+    MODEL_TASKS,
     PROMPT_PLACEHOLDERS,
     AccessSettings,
+    ModelPreset,
+    ModelSettingsUpdate,
     PromptValues,
     SettingsResponse,
     StoredSettings,
@@ -65,7 +69,8 @@ def initialize_settings(initial: StoredSettings | None = None) -> None:
         _cipher()
         _, settings = read_settings()
         decrypt_secret(settings.signing_key_encrypted)
-        decrypt_secret(settings.api_key_encrypted)
+        for key in settings.encrypted_keys.values():
+            decrypt_secret(key)
         if initial is not None:
             raise ValueError("设置已经存在，不能重复导入")
         return
@@ -142,7 +147,6 @@ def public_settings(
             cookie_secure=settings.access.cookie_secure,
             session_seconds=settings.access.session_seconds,
         ),
-        api_key_configured=bool(settings.api_key_encrypted),
         data_directory=str(data_directory()),
         database_path=str(database_path()),
     )
@@ -173,39 +177,81 @@ def load_config() -> dict:
 def _extraction_config(settings: StoredSettings) -> dict:
     return {
         **settings.records.categories,
-        "llm": settings.model.model_dump(),
+        "llm": {"confidence_threshold": settings.model.confidence_threshold},
         "diet": {"meal_types": settings.records.meal_types},
         "prompts": effective_prompts(settings),
     }
+
+
+def connection_secret(settings: StoredSettings, connection_id: str, base_url: str) -> str:
+    for connection in settings.model.connections:
+        if connection.id == connection_id:
+            if connection.base_url != base_url:
+                raise ValueError("连接地址已改变，请重新填写密钥或明确清空")
+            return settings.encrypted_keys.get(connection_id, "")
+    return ""
+
+
+def apply_model_settings(settings: StoredSettings, body: ModelSettingsUpdate) -> None:
+    keys = {}
+    if body.api_keys.keys() - {c.id for c in body.model.connections}:
+        raise ValueError("密钥对应的连接不存在")
+    for c in body.model.connections:
+        if c.id in body.api_keys:
+            key = encrypt_secret(body.api_keys[c.id].strip())
+        else:
+            key = connection_secret(settings, c.id, c.base_url)
+        c.api_key_configured = bool(key)
+        if key:
+            keys[c.id] = key
+    settings.encrypted_keys = keys
+    settings.model = body.model
+
+
+@dataclass(frozen=True)
+class TaskModel:
+    llm: LLMConfig
+    api_key: str = field(repr=False)
+
+
+def resolve_preset(settings: StoredSettings, preset: ModelPreset) -> TaskModel:
+    connection = next((c for c in settings.model.connections if c.id == preset.connection_id), None)
+    if connection is None:
+        raise ValueError("模型连接不存在")
+    return TaskModel(
+        llm=LLMConfig(
+            protocol="openai_responses",
+            base_url=connection.base_url,
+            model=preset.model,
+            temperature=preset.temperature,
+            max_tokens=preset.max_tokens,
+            timeout=preset.timeout,
+            thinking=preset.thinking,
+        ),
+        api_key=decrypt_secret(settings.encrypted_keys.get(connection.id, "")),
+    )
 
 
 @dataclass(frozen=True)
 class ExtractionSnapshot:
     """Private request configuration, detached from all mutable settings objects."""
 
-    llm: LLMConfig
-    api_key: str = field(repr=False)
+    _tasks: Mapping[str, TaskModel] = field(repr=False)
     _config_json: str = field(repr=False)
+
+    def for_task(self, task: str) -> TaskModel:
+        return self._tasks[task]
 
     def extraction_config(self) -> dict:
         return json.loads(self._config_json)
 
 
 def load_extraction_snapshot() -> ExtractionSnapshot:
-
     _, settings = read_settings()
     model = settings.model
+    presets = {p.id: resolve_preset(settings, p) for p in model.presets}
     return ExtractionSnapshot(
-        llm=LLMConfig(
-            protocol=model.protocol,
-            base_url=model.base_url,
-            model=model.model,
-            temperature=model.temperature,
-            max_tokens=model.max_tokens,
-            timeout=model.timeout,
-            thinking=model.thinking,
-        ),
-        api_key=decrypt_secret(settings.api_key_encrypted),
+        _tasks=MappingProxyType({task: presets[model.preset_id(task)] for task in MODEL_TASKS}),
         _config_json=json.dumps(_extraction_config(settings)),
     )
 

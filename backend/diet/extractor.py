@@ -6,20 +6,20 @@ from backend.constants import (
     DEFAULT_MEAL_TYPES,
 )
 from backend.diet.store import display_text, resolve_meal_type
-from backend.llm import LLMClient
+from backend.llm import LLMInvoke
 
 
 class DietExtractor:
     """从自然语言饮食描述中提取结构化信息（一餐多食物）。"""
 
-    def __init__(self, config: dict, llm: LLMClient):
+    def __init__(self, config: dict, invoke: LLMInvoke):
         self.meal_types: list = config.get("diet", {}).get("meal_types", list(DEFAULT_MEAL_TYPES))
         self.threshold: float = config.get("llm", {}).get(
             "confidence_threshold", DEFAULT_CONFIDENCE_THRESHOLD
         )
         self.prompts = config.get("prompts", {})
         self.prompts.setdefault("diet_extractor", DEFAULT_DIET_EXTRACTOR)
-        self._llm = llm
+        self._invoke = invoke
 
     def extract(self, description: str, meal_time: str) -> dict:
         """
@@ -33,7 +33,7 @@ class DietExtractor:
         }
         """
         try:
-            raw = self._llm.invoke(self._build_prompt(meal_time), f"饮食描述：{description}")
+            raw = self._invoke(self._build_prompt(meal_time), f"饮食描述：{description}")
             result = self._normalize(raw, meal_time)
         except Exception as e:
             return self._fallback(str(e), meal_time)

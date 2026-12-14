@@ -5,10 +5,12 @@ import logging
 import math
 import os
 import threading
+from contextlib import ExitStack
+from functools import partial
 
 from backend.capture import queue
 from backend.capture.batch import BatchExtractor
-from backend.llm import LLMClient, LLMError
+from backend.llm import LLMClient, LLMConfig, LLMError
 from backend.paths import database_path
 from backend.settings.store import load_extraction_snapshot
 
@@ -85,12 +87,26 @@ class CaptureWorker:
         try:
             snapshot = load_extraction_snapshot()
             config = snapshot.extraction_config()
-            with _CancellableClient(
-                snapshot.llm, snapshot.api_key, stopping=self.stopping
-            ) as client:
-                result = BatchExtractor(config, client).extract(
-                    item["source_text"], item["default_date"]
+            with ExitStack() as resources:
+                clients: dict[tuple[LLMConfig, str], LLMClient] = {}
+
+                def invoke(task: str, system_prompt: str, user_msg: str) -> dict:
+                    if self.stopping.is_set():
+                        raise LLMError("解析被中断，原文已保留，请重试")
+                    model = snapshot.for_task(task)
+                    key = (model.llm, model.api_key)
+                    if key not in clients:
+                        clients[key] = resources.enter_context(LLMClient(*key))
+                    return clients[key].invoke(system_prompt, user_msg)
+
+                extractor = BatchExtractor(
+                    config,
+                    blocks=partial(invoke, "batch_blocks"),
+                    finance=partial(invoke, "batch_finance_events"),
+                    expense=partial(invoke, "expense_classifier"),
+                    diet=partial(invoke, "diet_extractor"),
                 )
+                result = extractor.extract(item["source_text"], item["default_date"])
             if item["record_json"]:
                 previous = json.loads(item["record_json"])
                 records = result.get("records") or []
@@ -132,14 +148,3 @@ class CaptureWorker:
             logger.exception("Capture item %s failed", item["id"])
             queue.fail(item, "解析失败，原文已保留，请检查模型设置后重试", self.database)
         return True
-
-
-class _CancellableClient(LLMClient):
-    def __init__(self, config, api_key, *, stopping: threading.Event):
-        super().__init__(config, api_key)
-        self.stopping = stopping
-
-    def invoke(self, system_prompt: str, user_msg: str) -> dict:
-        if self.stopping.is_set():
-            raise LLMError("解析被中断，原文已保留，请重试")
-        return super().invoke(system_prompt, user_msg)

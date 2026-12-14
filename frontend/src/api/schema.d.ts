@@ -89,6 +89,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/model/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discover Models */
+        post: operations["discover_models_api_settings_model_discover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/model/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Model */
+        post: operations["test_model_api_settings_model_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/records": {
         parameters: {
             query?: never;
@@ -1684,28 +1718,67 @@ export interface components {
             /** Created At */
             created_at: string;
         };
-        /** ModelSettings */
-        ModelSettings: {
-            /**
-             * Protocol
-             * @constant
-             */
-            protocol: "openai_responses";
+        /** ModelCatalog */
+        ModelCatalog: {
+            /** Models */
+            models: string[];
+        };
+        /** ModelConnection */
+        ModelConnection: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Base Url */
+            base_url: string;
+            /** Api Key Configured */
+            api_key_configured: boolean;
+        };
+        /** ModelDiscovery */
+        ModelDiscovery: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Base Url */
+            base_url: string;
+            /** Api Key */
+            api_key?: string | null;
+        };
+        /** ModelPreset */
+        ModelPreset: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Connection Id */
+            connection_id: string;
+            /** Model */
+            model: string;
             /**
              * Thinking
              * @enum {string}
              */
-            thinking: "default" | "disabled" | "enabled";
-            /** Base Url */
-            base_url: string;
-            /** Model */
-            model: string;
+            thinking: "default" | "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
             /** Temperature */
-            temperature: number;
+            temperature: number | null;
             /** Max Tokens */
             max_tokens: number;
             /** Timeout */
             timeout: number;
+        };
+        /** ModelSettings */
+        ModelSettings: {
+            /** Connections */
+            connections: components["schemas"]["ModelConnection"][];
+            /** Presets */
+            presets: components["schemas"]["ModelPreset"][];
+            /** Default Preset Id */
+            default_preset_id: string;
+            /** Assignments */
+            assignments: {
+                [key: string]: string;
+            };
             /** Confidence Threshold */
             confidence_threshold: number;
         };
@@ -1714,8 +1787,19 @@ export interface components {
             /** Revision */
             revision: string;
             model: components["schemas"]["ModelSettings"];
-            /** Api Key */
-            api_key?: string | null;
+            /** Api Keys */
+            api_keys?: {
+                [key: string]: string;
+            };
+        };
+        /** ModelTest */
+        ModelTest: {
+            preset: components["schemas"]["ModelPreset"];
+        };
+        /** ModelTestResult */
+        ModelTestResult: {
+            /** Ok */
+            ok: boolean;
         };
         /** MonthBudget */
         MonthBudget: {
@@ -1928,8 +2012,6 @@ export interface components {
             records: components["schemas"]["RecordSettings"];
             prompts: components["schemas"]["PromptValues"];
             access: components["schemas"]["AccessSettings"];
-            /** Api Key Configured */
-            api_key_configured: boolean;
             /** Data Directory */
             data_directory: string;
             /** Database Path */
@@ -2212,6 +2294,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discover_models_api_settings_model_discover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tally_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelDiscovery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCatalog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_model_api_settings_model_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tally_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelTest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTestResult"];
                 };
             };
             /** @description Validation Error */

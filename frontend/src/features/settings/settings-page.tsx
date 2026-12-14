@@ -1,17 +1,27 @@
 import { Button, Callout, Heading, Text } from "@radix-ui/themes";
 import { useQuery } from "@tanstack/react-query";
-import { Database, Layers3, Settings2, ShieldCheck } from "lucide-react";
+import {
+  Database,
+  GitBranch,
+  Layers3,
+  Plug,
+  Settings2,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useState } from "react";
 import { settingsApi } from "@/api/client";
 import { settingsQueryKey } from "./use-section-revision";
-import { ModelSection } from "./model-section";
+import { ModelAssignmentSection } from "./model-assignment-section";
+import { ModelConnectionsSection } from "./model-connections-section";
+import { ModelPresetsSection } from "./model-presets-section";
 import { RecordsSection } from "./records-section";
 import { AccessSection } from "./access-section";
 import { PromptsSection } from "./prompts-section";
 import "./settings-page.css";
 
 export function SettingsPage() {
-  const [section, setSection] = useState("model");
+  const [section, setSection] = useState("assignments");
   const settings = useQuery({
     queryKey: settingsQueryKey,
     queryFn: settingsApi.get,
@@ -44,27 +54,49 @@ export function SettingsPage() {
         <div className="settings-workspace">
           <nav className="settings-navigation" aria-label="设置分组">
             {[
-              { id: "model", label: "模型服务", icon: Settings2 },
-              { id: "records", label: "记录选项", icon: Layers3 },
-              { id: "prompts", label: "提示词", icon: Settings2 },
-              { id: "access", label: "访问控制", icon: ShieldCheck },
-              { id: "data", label: "本地数据", icon: Database },
-            ].map(({ id, label, icon: Icon }) => (
-              <button
-                type="button"
-                key={id}
-                aria-pressed={section === id}
-                aria-controls={`settings-panel-${id}`}
-                onClick={() => setSection(id)}
-              >
-                <Icon size={18} />
-                {label}
-              </button>
+              {
+                label: "模型",
+                items: [
+                  { id: "assignments", label: "任务分配", icon: GitBranch },
+                  { id: "presets", label: "模型配置", icon: SlidersHorizontal },
+                  { id: "connections", label: "模型连接", icon: Plug },
+                ],
+              },
+              {
+                label: "其他设置",
+                items: [
+                  { id: "records", label: "记录选项", icon: Layers3 },
+                  { id: "prompts", label: "提示词", icon: Settings2 },
+                  { id: "access", label: "访问控制", icon: ShieldCheck },
+                  { id: "data", label: "本地数据", icon: Database },
+                ],
+              },
+            ].map(({ label, items }) => (
+              <div key={label} role="group" aria-label={label} className="settings-nav-group">
+                {items.map(({ id, label, icon: Icon }) => (
+                  <button
+                    type="button"
+                    key={id}
+                    aria-pressed={section === id}
+                    aria-controls={`settings-panel-${id}`}
+                    onClick={() => setSection(id)}
+                  >
+                    <Icon size={18} />
+                    {label}
+                  </button>
+                ))}
+              </div>
             ))}
           </nav>
           <div className="settings-content">
-            <div id="settings-panel-model" hidden={section !== "model"}>
-              <ModelSection settings={settings.data} />
+            <div id="settings-panel-assignments" hidden={section !== "assignments"}>
+              <ModelAssignmentSection settings={settings.data} />
+            </div>
+            <div id="settings-panel-presets" hidden={section !== "presets"}>
+              <ModelPresetsSection settings={settings.data} />
+            </div>
+            <div id="settings-panel-connections" hidden={section !== "connections"}>
+              <ModelConnectionsSection settings={settings.data} />
             </div>
             <div id="settings-panel-records" hidden={section !== "records"}>
               <RecordsSection settings={settings.data} />
