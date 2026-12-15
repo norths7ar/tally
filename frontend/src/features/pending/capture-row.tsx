@@ -1,15 +1,16 @@
+import { Button } from "@radix-ui/themes";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Clock3, RotateCcw, Trash2 } from "lucide-react";
+import { SquarePen, ChevronDown, Clock3, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { api, type CaptureItem } from "@/api/client";
 import { invalidateCapture } from "@/api/invalidate";
-import { Button } from "@/components/ui/button";
+
 import { Feedback } from "@/components/form-fields";
 import { CaptureEditor } from "./capture-editor";
 
-export function CaptureRow({ item }: { item: CaptureItem }) {
+export function CaptureRow({ item, initiallyOpen }: { item: CaptureItem; initiallyOpen: boolean }) {
   const client = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const busy = item.status === "queued" || item.status === "processing";
   const action = useMutation({
     mutationFn: async (operation: "retry" | "discard") => {
@@ -36,13 +37,14 @@ export function CaptureRow({ item }: { item: CaptureItem }) {
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {busy ? <Clock3 size={16} /> : <AlertCircle size={16} />}
+        {busy ? <Clock3 size={16} /> : <SquarePen size={19} />}
         <span className="capture-row-main">
           <strong>{item.record?.description || item.source_text}</strong>
           <span>{item.reason || (busy ? "原文已保存，可以离开页面。" : "展开补全并确认入账")}</span>
         </span>
         <span className="capture-row-date">{item.record?.date || item.default_date}</span>
         <span className="capture-row-status">{status}</span>
+        <ChevronDown size={16} />
       </button>
       {open && (
         <div className="capture-row-details">
@@ -55,7 +57,7 @@ export function CaptureRow({ item }: { item: CaptureItem }) {
             {item.can_retry && (
               <Button
                 type="button"
-                variant="outline"
+                variant="surface"
                 disabled={action.isPending}
                 onClick={() => action.mutate("retry")}
               >

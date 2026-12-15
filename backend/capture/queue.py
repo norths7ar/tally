@@ -342,3 +342,13 @@ def complete(item: dict, result: dict, config: dict, database: Path) -> bool:
             (item["id"],),
         )
     return True
+
+
+def submission_history() -> list[dict]:
+    with closing(connect()) as conn:
+        return [
+            dict(row)
+            for row in conn.execute(
+                "SELECT id, default_date, original_text FROM capture_submissions ORDER BY id DESC"
+            )
+        ]

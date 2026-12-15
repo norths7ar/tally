@@ -1,3 +1,4 @@
+import { invalidateProcessedRecords } from "@/api/invalidate";
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCapturePending } from "./use-capture-pending";
@@ -10,10 +11,7 @@ export function useCaptureSync() {
 
   useEffect(() => {
     if (token !== undefined && lastToken.current !== null && lastToken.current !== token) {
-      void client.invalidateQueries({ queryKey: ["ledger"] });
-      void client.invalidateQueries({ queryKey: ["diet"] });
-      void client.invalidateQueries({ queryKey: ["home"] });
-      void client.invalidateQueries({ queryKey: ["capture", "suggestions"] });
+      void invalidateProcessedRecords(client);
     }
     if (token !== undefined) lastToken.current = token;
   }, [client, token]);

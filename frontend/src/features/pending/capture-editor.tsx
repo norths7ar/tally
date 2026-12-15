@@ -1,9 +1,10 @@
-import { TextArea } from "@radix-ui/themes";
+import { keys } from "@/api/query-keys";
+import { Button, TextArea } from "@radix-ui/themes";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, settingsApi, type BatchRecord, type CaptureItem } from "@/api/client";
 import { invalidateCapture } from "@/api/invalidate";
-import { Button } from "@/components/ui/button";
+
 import { Input } from "@/components/ui/input";
 import { FoodFields } from "@/features/diet/food-fields";
 import { MealTypeInput } from "@/features/diet/meal-type-input";
@@ -11,7 +12,7 @@ import { Feedback, Field, selectClass, textareaClass } from "@/components/form-f
 
 export function CaptureEditor({ item }: { item: CaptureItem }) {
   const client = useQueryClient();
-  const settings = useQuery({ queryKey: ["settings"], queryFn: settingsApi.get });
+  const settings = useQuery({ queryKey: keys.settings, queryFn: settingsApi.get });
   const [record, setRecord] = useState<BatchRecord>(
     () =>
       item.record ?? {
@@ -173,7 +174,10 @@ export function CaptureEditor({ item }: { item: CaptureItem }) {
             onChange={(event) => setRecord({ ...record, notes: event.target.value || null })}
           />
         </Field>
-        <Button disabled={!record.description.trim() || (!meal && !(Number(record.amount) > 0))}>
+        <Button
+          type="submit"
+          disabled={!record.description.trim() || (!meal && !(Number(record.amount) > 0))}
+        >
           {save.isPending ? "入账中…" : "确认入账"}
         </Button>
       </fieldset>

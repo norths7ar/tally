@@ -1,18 +1,15 @@
 from datetime import date as Date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from backend.auth import require_api_auth
-from backend.capture import phrases, queue
+from backend.capture import queue
 from backend.db import IdempotencyConflict
 from backend.diet.models import FoodInput
 from backend.http import IdempotencyKey
 
-router = APIRouter(
-    prefix="/api/capture", tags=["capture"], dependencies=[Depends(require_api_auth)]
-)
+router = APIRouter(prefix="/api/capture", tags=["capture"])
 
 
 class CaptureInput(BaseModel):
@@ -77,16 +74,6 @@ class CaptureRetryResponse(BaseModel):
     id: int
 
 
-class PhraseInput(CaptureInput):
-    text: str = Field(min_length=1, max_length=80)
-
-
-class CaptureSuggestion(BaseModel):
-    text: str
-    pinned: bool
-    count: int
-
-
 @router.post("/submissions", response_model=CreateResponse, status_code=202)
 def submit_capture(body: CaptureSubmission, idempotency_key: IdempotencyKey) -> dict:
     try:
@@ -132,19 +119,12 @@ def discard_capture(item_id: int) -> None:
         raise HTTPException(409, str(exc)) from exc
 
 
-@router.get("/suggestions", response_model=list[CaptureSuggestion])
-def capture_suggestions() -> list[dict]:
-    return phrases.suggestions()
+class SubmissionSummary(BaseModel):
+    id: int
+    default_date: Date
+    original_text: str
 
 
-@router.put("/phrases", response_model=list[CaptureSuggestion])
-def pin_phrase(body: PhraseInput) -> list[dict]:
-    try:
-        return phrases.pin(body.text)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-
-
-@router.delete("/phrases", response_model=list[CaptureSuggestion])
-def unpin_phrase(body: PhraseInput) -> list[dict]:
-    return phrases.unpin(body.text)
+@router.get("/submissions", response_model=list[SubmissionSummary])
+def submission_history() -> list[dict]:
+    return queue.submission_history()

@@ -1,3 +1,4 @@
+import { keys } from "@/api/query-keys";
 import "@/features/record/record-page.css";
 import { useQuery } from "@tanstack/react-query";
 import { Briefcase, Wallet } from "lucide-react";
@@ -42,7 +43,7 @@ export function RecordPage() {
 
 function HomeSummary() {
   const summary = useQuery({
-    queryKey: ["home", "summary"],
+    queryKey: keys.summary,
     queryFn: api.homeSummary,
     refetchInterval: 5000,
   });
@@ -80,6 +81,6 @@ function money(value: number): string {
     style: "currency",
     currency: "CNY",
     maximumFractionDigits: 2,
-    minimumFractionDigits: 0,
+    minimumFractionDigits: 2,
   }).format(value);
 }
