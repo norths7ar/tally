@@ -1,15 +1,14 @@
 from datetime import date as Date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from backend.auth import require_api_auth
 from backend.diet import store as meal_service
 from backend.diet.models import FoodInput
 from backend.diet.store import optional_meal_time
 
-router = APIRouter(prefix="/api/diet", tags=["diet"], dependencies=[Depends(require_api_auth)])
+router = APIRouter(prefix="/api/diet", tags=["diet"])
 
 
 class MealResponse(BaseModel):

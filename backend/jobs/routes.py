@@ -4,12 +4,11 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import aclosing, contextmanager
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import StreamingResponse
 from starlette.types import Receive, Scope, Send
 
-from backend.auth import require_api_auth
 from backend.jobs import docx, store, workflow
 from backend.jobs.models import (
     AnalysisRequest,
@@ -35,7 +34,7 @@ from backend.jobs.models import (
 )
 from backend.llm import LLMError
 
-router = APIRouter(prefix="/api/jobs", tags=["jobs"], dependencies=[Depends(require_api_auth)])
+router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
 _DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 

@@ -12,7 +12,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.auth import router as auth_router
 from backend.capture.routes import router as capture_router
 from backend.capture.worker import CaptureWorker
 from backend.db import init_db
@@ -98,7 +97,7 @@ def create_app() -> FastAPI:
 
     @application.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError):
-        # Pydantic's input/context may contain submitted keys or passwords.
+        # Pydantic's input/context may contain submitted keys.
         return JSONResponse(
             status_code=422,
             content={
@@ -121,7 +120,6 @@ def create_app() -> FastAPI:
                 return JSONResponse(status_code=403, content={"detail": "不允许跨站写入"})
         return await call_next(request)
 
-    application.include_router(auth_router)
     application.include_router(settings_router)
     application.include_router(diet_router)
     application.include_router(ledger_router)

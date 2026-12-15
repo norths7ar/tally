@@ -1,13 +1,12 @@
 """Read-only composition of summaries owned by the individual domains."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from pydantic import BaseModel
 
-from backend.auth import require_api_auth
 from backend.jobs.store import application_counts
 from backend.ledger.analysis import get_cash_expense_summary
 
-router = APIRouter(prefix="/api/home", tags=["home"], dependencies=[Depends(require_api_auth)])
+router = APIRouter(prefix="/api/home", tags=["home"])
 
 
 class HomeSummary(BaseModel):

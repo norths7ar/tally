@@ -36,7 +36,7 @@ export async function request<T>(
   method: "GET" | "POST" | "PATCH" = body ? "POST" : "GET",
 ): Promise<T> {
   const base = localOrigin(origin);
-  if (!/^\/api\/(auth\/me|jobs(?:\/|$))/.test(path)) throw new Error("不支持的拾记接口。");
+  if (!/^\/api\/(health$|jobs(?:\/|$))/.test(path)) throw new Error("不支持的拾记接口。");
   let response: Response;
   try {
     response = await fetch(`${base}${path}`, {
@@ -50,11 +50,6 @@ export async function request<T>(
   } catch {
     throw new Error(`无法连接 ${base} 或请求超时，请确认拾记服务正在运行。`);
   }
-  if (response.status === 401)
-    throw new RequestError(
-      "拾记已启用密码保护；当前扩展尚未支持认证连接，不会保存或传送密码。",
-      401,
-    );
   if (response.status === 403)
     throw new RequestError("拾记拒绝扩展写入，请确认后端已更新并通过 Service Desk 重启。", 403);
   if (response.status === 404)

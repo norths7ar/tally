@@ -404,7 +404,7 @@ async function handle(
     )
       throw new Error("岗位已变化，请等待当前详情保存后再分析。");
   }
-  if (message.type === "configure") await request(localOrigin(message.origin), "/api/auth/me");
+  if (message.type === "configure") await request(localOrigin(message.origin), "/api/health");
   const response = await serial(async () => {
     const state = tabState(tabId);
     switch (message.type) {
