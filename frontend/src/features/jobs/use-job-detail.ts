@@ -1,3 +1,4 @@
+import { jobKeys } from "./job-keys";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { jobsApi, type JobDetail } from "@/api/jobs";
 import { JOB_POLL_INTERVAL } from "./job-options";
@@ -12,10 +13,10 @@ function hasPendingWork(job: JobDetail | null | undefined) {
 export function useJobDetail(id: number | null, enabled = true) {
   const client = useQueryClient();
   return useQuery({
-    queryKey: ["jobs", "detail", id],
+    queryKey: jobKeys.detail(id),
     queryFn: async () => {
       if (id === null) return null;
-      const previous = client.getQueryData<JobDetail>(["jobs", "detail", id]);
+      const previous = client.getQueryData<JobDetail>(jobKeys.detail(id));
       const job = await jobsApi.detail(id);
       // Reconcile list summaries after recovery or externally initiated work as well as
       // local mutations. Pending polls alone do not keep refetching the whole list.
@@ -23,7 +24,7 @@ export function useJobDetail(id: number | null, enabled = true) {
         !hasPendingWork(job) ||
         (previous?.analysis_status === "pending" && job.analysis_status !== "pending")
       ) {
-        void client.invalidateQueries({ queryKey: ["jobs", "list"] });
+        void client.invalidateQueries({ queryKey: jobKeys.lists });
       }
       return job;
     },

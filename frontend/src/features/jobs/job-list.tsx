@@ -102,6 +102,11 @@ export function JobList({
           />
         </Flex>
       </div>
+      {jobs && !error && (
+        <Text as="p" size="1" color="gray" className="jobs-list-count">
+          {jobs.length} 个岗位
+        </Text>
+      )}
       {pending ? (
         <p className="loading-message" role="status">
           正在读取岗位…
@@ -123,20 +128,27 @@ export function JobList({
                 className="jobs-list-item"
                 onClick={() => onSelect(job.id)}
               >
-                <span className="jobs-list-role">{job.role}</span>
-                <span className="jobs-list-company">
-                  {[job.company || "公司未确认", job.city, job.salary].filter(Boolean).join(" · ")}
+                <span className="jobs-list-mark" aria-hidden="true">
+                  {(job.company || job.role || "岗").slice(0, 1)}
+                </span>
+                <span className="jobs-list-name">
+                  <span className="jobs-list-role">{job.role}</span>
+                  <span className="jobs-list-company">
+                    {[job.company || "公司未确认", job.city, job.salary]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  <Text size="1" color="gray">
+                    {job.encounter_count} 次遇见
+                    {job.latest_encounter_date && ` · ${job.latest_encounter_date}`}
+                    {job.analysis_stale && " · 分析待更新"}
+                  </Text>
                 </span>
                 <span className="jobs-list-badges">
                   <Badge color={jobStatusColor(job.status)}>{job.status}</Badge>
                   {job.is_headhunter && <Badge color="gray">猎头</Badge>}
                   <JobMatchBadge analysis={job.latest_analysis} />
                 </span>
-                <Text size="1" color="gray">
-                  {job.encounter_count} 次遇见
-                  {job.latest_encounter_date && ` · ${job.latest_encounter_date}`}
-                  {job.analysis_stale && " · 分析待更新"}
-                </Text>
               </button>
             </li>
           ))}

@@ -2,7 +2,6 @@ import type { JobAnalysis, JobFields } from "@/api/jobs";
 
 export const JOB_POLL_INTERVAL = 3500;
 export const DEFAULT_PLATFORM = "BOSS直聘";
-export const JOB_PROFILE_QUERY_KEY = ["jobs", "profile"] as const;
 
 export type ComposeDraft = {
   rawJd: string;

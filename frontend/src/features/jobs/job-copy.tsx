@@ -1,4 +1,4 @@
-import { Button, Flex, TextArea } from "@radix-ui/themes";
+import { Button, TextArea } from "@radix-ui/themes";
 import { Copy } from "lucide-react";
 import { useState } from "react";
 import {
@@ -43,7 +43,7 @@ export function JobCopyButton({
 
   return (
     <div>
-      <Button size="2" variant="soft" type="button" loading={busy} onClick={() => void copy()}>
+      <Button size="2" variant="ghost" type="button" loading={busy} onClick={() => void copy()}>
         <Copy size={14} /> {label}
         {copied && " · 已复制"}
       </Button>
@@ -66,11 +66,6 @@ export function JobCopyButton({
             value={fallback ?? ""}
             onFocus={(event) => event.currentTarget.select()}
           />
-          <Flex justify="end" mt="3">
-            <Button variant="soft" onClick={() => setFallback(null)}>
-              关闭
-            </Button>
-          </Flex>
         </DialogContent>
       </Dialog>
     </div>

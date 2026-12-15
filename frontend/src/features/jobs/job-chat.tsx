@@ -1,10 +1,12 @@
+import { jobKeys } from "./job-keys";
+import { Field } from "@/components/form-fields";
 import { Button, Flex, Spinner, Text, TextArea } from "@radix-ui/themes";
 import { useQueryClient } from "@tanstack/react-query";
 import { Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/api/client";
 import { jobsApi, type JobDetail } from "@/api/jobs";
-import { JobError, JobField } from "./job-fields";
+import { JobError } from "./job-fields";
 import { JobMarkdown } from "./job-markdown";
 import { formatJobTime } from "./job-options";
 
@@ -92,7 +94,7 @@ function JobConversation({ job, onUpdate }: Props) {
       const failure = error instanceof Error ? error : new Error("回复未完成，请重试");
       setAttempt((value) => value && { ...value, phase: "failed", error: failure });
       // A lost acknowledgement does not prove that the server did not receive the question.
-      void queryClient.invalidateQueries({ queryKey: ["jobs", "detail", job.id] });
+      void queryClient.invalidateQueries({ queryKey: jobKeys.detail(job.id) });
     } finally {
       if (controller.current === active) controller.current = null;
     }
@@ -233,7 +235,7 @@ function JobConversation({ job, onUpdate }: Props) {
           void send({ request_id: crypto.randomUUID(), question: draft.trim() });
         }}
       >
-        <JobField label="关于这个岗位的问题">
+        <Field className="jobs-field" label="关于这个岗位的问题">
           <TextArea
             rows={3}
             maxLength={10000}
@@ -242,7 +244,7 @@ function JobConversation({ job, onUpdate }: Props) {
             disabled={busy}
             onChange={(event) => setDraft(event.target.value)}
           />
-        </JobField>
+        </Field>
         <Flex justify="end">
           <Button type="submit" disabled={busy || !draft.trim()}>
             <Send size={14} /> 发送

@@ -11,8 +11,10 @@ import { formatJobTime } from "./job-options";
 export function JobAnalysisPanel({
   job,
   onUpdate,
+  currentEvaluation = false,
 }: {
   job: JobDetail;
+  currentEvaluation?: boolean;
   onUpdate: (value: JobDetail) => void;
 }) {
   const [requestId, setRequestId] = useState<string | null>(null);
@@ -43,7 +45,7 @@ export function JobAnalysisPanel({
         </Flex>
         <Button
           size="2"
-          variant="soft"
+          variant="ghost"
           loading={analysis.isPending}
           onClick={() => {
             const id = requestId ?? crypto.randomUUID();
@@ -75,7 +77,7 @@ export function JobAnalysisPanel({
             : "没有可用的分析结果。"}
         </Text>
       )}
-      {!!history.length && (
+      {!currentEvaluation && !!history.length && (
         <div className="jobs-fields jobs-history">
           <Heading as="h3" size="3">
             分析历史
@@ -99,14 +101,10 @@ function AnalysisContent({ analysis }: { analysis: JobAnalysis }) {
   return (
     <div className="jobs-fields">
       {analysis.verdict && (
-        <Text as="p" weight="medium" className="jobs-prose">
+        <Text as="p" weight="medium" className="jobs-prose jobs-verdict">
           {analysis.verdict}
         </Text>
       )}
-      <Text as="p" size="1" color="gray">
-        {formatJobTime(analysis.created_at)}
-      </Text>
-      <JobMarkdown text={analysis.analysis_markdown} />
       {greeting && (
         <section className="jobs-greeting" aria-label="开场白">
           <Flex align="center" justify="between" wrap="wrap" gap="2">
@@ -118,6 +116,15 @@ function AnalysisContent({ analysis }: { analysis: JobAnalysis }) {
           <div className="jobs-prose">{greeting}</div>
         </section>
       )}
+      <div className="jobs-section-head">
+        <Heading as="h4" size="3">
+          完整分析
+        </Heading>
+        <Text as="p" size="1" color="gray">
+          {formatJobTime(analysis.created_at)}
+        </Text>
+      </div>
+      <JobMarkdown text={analysis.analysis_markdown} />
     </div>
   );
 }

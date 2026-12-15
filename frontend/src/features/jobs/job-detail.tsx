@@ -1,5 +1,6 @@
-import { Badge, Button, Flex, Heading, Tabs, Text } from "@radix-ui/themes";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createEditorDismiss } from "@/components/editor-dismiss";
+import { Badge, Button, Flex, Heading, Select, Text } from "@radix-ui/themes";
+import { useMutation } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { jobsApi, type JobDetail, type JobFields } from "@/api/jobs";
@@ -10,7 +11,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
 import { JobAnalysisPanel } from "./job-analysis";
 import { JobChat } from "./job-chat";
 import { JobCopyButton } from "./job-copy";
@@ -20,11 +20,12 @@ import { editableJob, JOB_STATUSES } from "./job-options";
 export function JobDetailPanel({
   job,
   onUpdate,
+  currentEvaluation = false,
 }: {
   job: JobDetail;
+  currentEvaluation?: boolean;
   onUpdate: (value: JobDetail) => void;
 }) {
-  const queryClient = useQueryClient();
   const [draft, setDraft] = useState<JobFields | null>(null);
   const update = useMutation({
     mutationFn: (value: JobFields) => jobsApi.update(job.id, value),
@@ -37,10 +38,11 @@ export function JobDetailPanel({
     mutationFn: (status: JobFields["status"]) => jobsApi.update(job.id, { status }),
     onSuccess: (value) => {
       onUpdate(value);
-      void queryClient.invalidateQueries({ queryKey: ["jobs", "list"] });
     },
   });
 
+  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(editableJob(job));
+  const closeEditor = createEditorDismiss(dirty, update.isPending, () => setDraft(null));
   return (
     <section className="jobs-detail" aria-labelledby="jobs-detail-heading">
       <header className="jobs-detail-header">
@@ -62,73 +64,83 @@ export function JobDetailPanel({
             </Text>
           )}
         </div>
-        <div className="jobs-detail-actions">
-          <div className="jobs-status-switch" role="group" aria-label="岗位状态">
-            {JOB_STATUSES.map((status) => (
-              <button
-                key={status}
-                type="button"
-                data-status={status}
-                className={cn(
-                  "jobs-status-option",
-                  job.status === status && "jobs-status-option-active",
-                )}
-                aria-pressed={job.status === status}
-                disabled={switchStatus.isPending}
-                onClick={() => {
-                  if (status !== job.status) switchStatus.mutate(status);
-                }}
-              >
-                {status}
-              </button>
-            ))}
-          </div>
-          <Flex gap="2" wrap="wrap">
-            <Button
+        {!currentEvaluation && (
+          <div className="jobs-detail-actions">
+            <Select.Root
               size="2"
-              variant="outline"
-              onClick={() => {
-                update.reset();
-                setDraft(editableJob(job));
+              value={job.status}
+              disabled={switchStatus.isPending}
+              onValueChange={(value) => {
+                const status = JOB_STATUSES.find((item) => item === value);
+                if (status && status !== job.status) switchStatus.mutate(status);
               }}
             >
-              <Pencil size={14} /> 编辑岗位
-            </Button>
-            <JobCopyButton
-              label="复制完整上下文"
-              load={async () => (await jobsApi.context(job.id)).text}
-            />
-          </Flex>
-        </div>
+              <Select.Trigger aria-label="岗位状态" />
+              <Select.Content>
+                {JOB_STATUSES.map((status) => (
+                  <Select.Item key={status} value={status}>
+                    {status}
+                  </Select.Item>
+                ))}
+              </Select.Content>
+            </Select.Root>
+            <Flex gap="5" wrap="wrap">
+              <Button
+                size="2"
+                variant="ghost"
+                onClick={() => {
+                  update.reset();
+                  setDraft(editableJob(job));
+                }}
+              >
+                <Pencil size={14} /> 编辑岗位
+              </Button>
+              <JobCopyButton
+                label="复制完整上下文"
+                load={async () => (await jobsApi.context(job.id)).text}
+              />
+            </Flex>
+          </div>
+        )}
       </header>
       {switchStatus.error && (
         <div className="jobs-detail-error">
           <JobError error={switchStatus.error} />
         </div>
       )}
-      <Tabs.Root defaultValue="analysis">
-        <Tabs.List aria-label="岗位详情">
-          <Tabs.Trigger value="analysis">匹配分析</Tabs.Trigger>
-          <Tabs.Trigger value="overview">原文与记录</Tabs.Trigger>
-          <Tabs.Trigger value="chat">继续追问</Tabs.Trigger>
-        </Tabs.List>
-        <Tabs.Content value="analysis" forceMount className="jobs-tab">
-          <JobAnalysisPanel job={job} onUpdate={onUpdate} />
-        </Tabs.Content>
-        <Tabs.Content value="overview" className="jobs-tab">
-          <JobOverview job={job} />
-        </Tabs.Content>
-        <Tabs.Content value="chat" forceMount className="jobs-tab">
+      <div className="jobs-detail-body">
+        <section>
+          <JobAnalysisPanel currentEvaluation={currentEvaluation} job={job} onUpdate={onUpdate} />
+        </section>
+        {!currentEvaluation && (
+          <details className="jobs-detail-section">
+            <summary>
+              原文与记录{" "}
+              <Text color="gray" size="2">
+                {job.encounter_count}
+              </Text>
+            </summary>
+            <JobOverview job={job} />
+          </details>
+        )}
+        <details className="jobs-detail-section">
+          <summary>岗位追问</summary>
           <JobChat job={job} onUpdate={onUpdate} />
-        </Tabs.Content>
-      </Tabs.Root>
+        </details>
+      </div>
       <Dialog
         open={draft !== null}
         onOpenChange={(next) => {
-          if (!next && !update.isPending) setDraft(null);
+          if (!next) closeEditor();
         }}
       >
-        <DialogContent layout="center" className="jobs-dialog">
+        <DialogContent
+          dirty={dirty}
+          onSaveBeforeLeave={draft?.role.trim() ? () => update.mutateAsync(draft) : undefined}
+          busy={update.isPending}
+          layout="center"
+          className="jobs-dialog"
+        >
           <DialogHeader>
             <DialogTitle>编辑岗位</DialogTitle>
             <DialogDescription>岗位字段修改不影响历史 JD 原文。</DialogDescription>
@@ -149,10 +161,10 @@ export function JobDetailPanel({
                 <Button
                   type="button"
                   variant="soft"
-                  onClick={() => setDraft(null)}
+                  onClick={closeEditor}
                   disabled={update.isPending}
                 >
-                  关闭
+                  取消
                 </Button>
                 <Button type="submit" loading={update.isPending} disabled={!draft.role.trim()}>
                   保存岗位
