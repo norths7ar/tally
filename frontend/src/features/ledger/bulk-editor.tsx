@@ -1,9 +1,11 @@
-import { TextArea } from "@radix-ui/themes";
+import { Field, selectClass } from "@/components/form-fields";
+import { createEditorDismiss } from "@/components/editor-dismiss";
+import { Button, TextArea } from "@radix-ui/themes";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type Transaction } from "@/api/client";
 import { BulkFieldToggle, EditorFooter } from "@/components/record-actions";
-import { Button } from "@/components/ui/button";
+
 import {
   Dialog,
   DialogContent,
@@ -11,9 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { commonValue, formatMoney, selectClass, unique } from "./utils";
+import { commonValue, formatMoney, unique } from "./utils";
 import { LockedField } from "./transaction-editor";
-import { FormField } from "./fields";
 
 export function BulkTransactionEditor({
   transactions,
@@ -51,12 +52,14 @@ export function BulkTransactionEditor({
     mutationFn: () => api.updateTransactions(ids, changes),
     onSuccess: () => onSaved(changes),
   });
+  const dirty = changeCategory || changeNotes;
+  const dismiss = createEditorDismiss(dirty, update.isPending, onClose);
   const totalAmount = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
   const date = commonValue(transactions.map((transaction) => transaction.date));
 
   return (
-    <Dialog open onOpenChange={(nextOpen) => !nextOpen && onClose()}>
-      <DialogContent layout="center">
+    <Dialog open onOpenChange={(nextOpen) => !nextOpen && dismiss()}>
+      <DialogContent dirty={dirty} busy={update.isPending} layout="center">
         <DialogHeader>
           <DialogTitle>编辑 {ids.length} 条账目</DialogTitle>
           <DialogDescription>
@@ -81,9 +84,9 @@ export function BulkTransactionEditor({
             <p className="help-text">所选记录包含不同类型，无法共用同一套分类。</p>
           )}
           <div className="paired-fields">
-            <FormField label="主类别">
+            <Field label="主类别">
               <select
-                className={`${selectClass}`}
+                className={selectClass}
                 value={category}
                 disabled={!changeCategory}
                 onChange={(event) => {
@@ -96,10 +99,10 @@ export function BulkTransactionEditor({
                   <option key={item}>{item}</option>
                 ))}
               </select>
-            </FormField>
-            <FormField label="子类别">
+            </Field>
+            <Field label="子类别">
               <select
-                className={`${selectClass}`}
+                className={selectClass}
                 value={subcategory}
                 disabled={!changeCategory}
                 onChange={(event) => setSubcategory(event.target.value)}
@@ -109,7 +112,7 @@ export function BulkTransactionEditor({
                   <option key={item}>{item}</option>
                 ))}
               </select>
-            </FormField>
+            </Field>
           </div>
 
           <BulkFieldToggle label="覆盖备注" checked={changeNotes} onChange={setChangeNotes} />
@@ -122,10 +125,11 @@ export function BulkTransactionEditor({
           />
           {update.isError && <p className="error-text">{update.error.message}</p>}
           <EditorFooter>
-            <Button variant="outline" onClick={onClose}>
+            <Button type="button" variant="surface" onClick={dismiss}>
               取消
             </Button>
             <Button
+              type="button"
               onClick={() => update.mutate()}
               disabled={
                 (!changeCategory && !changeNotes) ||

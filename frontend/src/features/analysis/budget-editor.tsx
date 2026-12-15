@@ -1,8 +1,11 @@
+import { keys } from "@/api/query-keys";
+import { createEditorDismiss } from "@/components/editor-dismiss";
+import { Button, TextField } from "@radix-ui/themes";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, type MonthBudgetUpdate } from "@/api/client";
 import { EditorFooter } from "@/components/record-actions";
-import { Button } from "@/components/ui/button";
+
 import {
   Dialog,
   DialogContent,
@@ -19,20 +22,10 @@ export function BudgetEditor({ month, budget }: { month: string; budget: MonthBu
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+      <Button type="button" size="1" variant="surface" onClick={() => setOpen(true)}>
         设置预算
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent layout="center">
-          <DialogHeader>
-            <DialogTitle>{month} 月度预算</DialogTitle>
-            <DialogDescription>
-              分别设置现金流与摊销后的净支出上限，留空表示不设上限。
-            </DialogDescription>
-          </DialogHeader>
-          {open && <BudgetForm month={month} budget={budget} onClose={() => setOpen(false)} />}
-        </DialogContent>
-      </Dialog>
+      {open && <BudgetForm month={month} budget={budget} onClose={() => setOpen(false)} />}
     </>
   );
 }
@@ -54,10 +47,14 @@ function BudgetForm({
   const update = useMutation({
     mutationFn: (payload: MonthBudgetUpdate) => api.updateMonthBudget(month, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["ledger", "analysis"] });
+      queryClient.invalidateQueries({ queryKey: keys.analysis });
       onClose();
     },
   });
+  const dirty =
+    form.cash_total !== (budget.cash_total?.toString() ?? "") ||
+    form.amortized_total !== (budget.amortized_total?.toString() ?? "");
+  const dismiss = createEditorDismiss(dirty, update.isPending, onClose);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     update.mutate({
@@ -66,33 +63,57 @@ function BudgetForm({
     });
   };
   return (
-    <form className="form-stack" onSubmit={submit}>
-      <Field label="现金流净支出上限">
-        <Input
-          type="number"
-          min="0"
-          step="0.01"
-          value={form.cash_total}
-          onChange={(event) => setForm({ ...form, cash_total: event.target.value })}
-        />
-      </Field>
-      <Field label="摊销后净支出上限">
-        <Input
-          type="number"
-          min="0"
-          step="0.01"
-          value={form.amortized_total}
-          onChange={(event) => setForm({ ...form, amortized_total: event.target.value })}
-        />
-      </Field>
-      <Feedback error={update.error} />
-      <EditorFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
-          取消
-        </Button>
-        <Button disabled={update.isPending}>{update.isPending ? "保存中…" : "保存预算"}</Button>
-      </EditorFooter>
-    </form>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) dismiss();
+      }}
+    >
+      <DialogContent
+        layout="center"
+        className="budget-dialog"
+        dirty={dirty}
+        busy={update.isPending}
+      >
+        <DialogHeader>
+          <DialogTitle>{month} 月度预算</DialogTitle>
+          <DialogDescription>留空表示不设上限。</DialogDescription>
+        </DialogHeader>
+        <form className="form-stack" onSubmit={submit}>
+          <Field label="现金流净支出上限">
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              value={form.cash_total}
+              onChange={(event) => setForm({ ...form, cash_total: event.target.value })}
+            >
+              <TextField.Slot>¥</TextField.Slot>
+            </Input>
+          </Field>
+          <Field label="摊销后净支出上限">
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              value={form.amortized_total}
+              onChange={(event) => setForm({ ...form, amortized_total: event.target.value })}
+            >
+              <TextField.Slot>¥</TextField.Slot>
+            </Input>
+          </Field>
+          <Feedback error={update.error} />
+          <EditorFooter>
+            <Button type="button" variant="surface" onClick={dismiss}>
+              取消
+            </Button>
+            <Button type="submit" disabled={update.isPending}>
+              {update.isPending ? "保存中…" : "保存预算"}
+            </Button>
+          </EditorFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

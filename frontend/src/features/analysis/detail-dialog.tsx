@@ -1,5 +1,3 @@
-import { EditorFooter } from "@/components/record-actions";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -73,11 +71,6 @@ export function DetailDialog({
               </tbody>
             </table>
           </div>
-          <EditorFooter>
-            <Button variant="outline" onClick={onClose}>
-              关闭明细
-            </Button>
-          </EditorFooter>
         </DialogContent>
       )}
     </Dialog>
@@ -126,51 +119,75 @@ function detailEntries(data: PeriodData, selection: DetailSelection) {
   return [...grouped.values()];
 }
 
+const categoryColors = ["#376ed2", "#4a9b9a", "#eaa64a", "#7a86c3", "#74a4d9", "#a080a3"];
+
+function styleCategories(rows: BreakdownRow[]) {
+  const positive = rows.reduce((sum, row) => sum + Math.max(0, row.total), 0);
+  let position = 0;
+  return rows.map((row, index) => {
+    const color = categoryColors[index % categoryColors.length];
+    const share = positive ? (Math.max(0, row.total) / positive) * 100 : 0;
+    const segment = share ? `${color} ${position}% ${position + share}%` : null;
+    position += share;
+    return { row, color, share, segment };
+  });
+}
+
 export function Breakdown({
   title,
   rows,
   onSelect,
+  showRing = false,
 }: {
   title: string;
   rows: BreakdownRow[];
   onSelect: (row: BreakdownRow) => void;
+  showRing?: boolean;
 }) {
-  const max = Math.max(...rows.map((row) => Math.abs(row.total)), 1);
+  const totalCents = rows.reduce((sum, row) => sum + Math.round(row.total * 100), 0);
+  const styled = styleCategories(rows);
+  const ring = styled.flatMap(({ segment }) => (segment ? [segment] : [])).join(",");
   return (
-    <div className="content-panel analysis-breakdown">
-      <h3 className="panel-title">{title}</h3>
+    <div className="analysis-breakdown">
+      <h3>{title}</h3>
       {!rows.length ? (
         <p className="empty-message">本期没有记录。</p>
       ) : (
-        <table className="data-table">
-          <thead className="summary-table-heading">
-            <tr>
-              <th className="breakdown-heading-cell">分类</th>
-              <th className="breakdown-heading-amount">金额</th>
-              <th className="breakdown-heading-amount">笔数</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={`${row.category}-${row.subcategory}`} className="data-row">
-                <td className="breakdown-label-cell">
-                  <button className="breakdown-link" onClick={() => onSelect(row)}>
-                    {categoryLabel(row)}
-                    <span className="visually-hidden">，查看记录</span>
-                  </button>
-                  <div className="breakdown-track">
-                    <div
-                      className="breakdown-fill"
-                      style={{ width: `${(Math.abs(row.total) / max) * 100}%` }}
-                    />
-                  </div>
-                </td>
-                <td className="breakdown-amount">{money(row.total)}</td>
-                <td className="breakdown-count">{row.count}</td>
-              </tr>
+        <div className={showRing ? "breakdown-with-ring" : undefined}>
+          {showRing && (
+            <div
+              className="breakdown-ring"
+              role="img"
+              aria-label={`支出合计 ${money(totalCents / 100)}`}
+              style={{ background: ring ? `conic-gradient(${ring})` : undefined }}
+            >
+              <div>
+                <span>支出合计</span>
+                <b>{money(totalCents / 100)}</b>
+              </div>
+            </div>
+          )}
+          <ul className="breakdown-list">
+            {styled.map(({ row, color, share }) => (
+              <li key={`${row.category}-${row.subcategory}`}>
+                <button className="breakdown-link" onClick={() => onSelect(row)}>
+                  <i aria-hidden="true" style={{ backgroundColor: color }} />
+                  <span>{categoryLabel(row)}</span>
+                  <span className="breakdown-amount">{money(row.total)}</span>
+                  <span
+                    className="breakdown-count"
+                    title={showRing && row.total > 0 ? `${share.toFixed(1)}%` : undefined}
+                  >
+                    {row.count} 笔
+                  </span>
+                  <span className="breakdown-arrow" aria-hidden="true">
+                    ↗
+                  </span>
+                </button>
+              </li>
             ))}
-          </tbody>
-        </table>
+          </ul>
+        </div>
       )}
     </div>
   );

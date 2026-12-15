@@ -1,27 +1,24 @@
+import { Field } from "@/components/form-fields";
+import { Button } from "@radix-ui/themes";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+
 import { Input } from "@/components/ui/input";
-import { FormField } from "./fields";
+
 import "./coverage-fields.css";
 
-const shortcuts = [
-  [1, "+1个月"],
-  [3, "+3个月"],
-  [12, "+1年"],
-] as const;
+const dayMs = 86_400_000;
 
-function monthRange(anchor: string, months: number, nextCalendarMonth = false) {
-  const start = new Date(`${anchor}T00:00:00Z`);
-  if (Number.isNaN(start.getTime())) return null;
-  if (nextCalendarMonth) start.setUTCMonth(start.getUTCMonth() + 1, 1);
+function dayCount(start: string, end: string): number | "" {
+  const count = (Date.parse(end) - Date.parse(start)) / dayMs + 1;
+  return Number.isInteger(count) && count > 0 ? count : "";
+}
 
-  const end = new Date(start);
-  end.setUTCMonth(end.getUTCMonth() + months + 1, 0);
-  const nextCycleDay = Math.min(start.getUTCDate(), end.getUTCDate());
-  end.setUTCDate(nextCycleDay - 1);
-
-  if (start.getUTCFullYear() > 9999 || end.getUTCFullYear() > 9999) return null;
-  return [start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)] as const;
+function inclusiveEnd(start: string, days: number): string {
+  if (!Number.isInteger(days) || days < 1) return "";
+  const date = new Date(Date.parse(start) + (days - 1) * dayMs);
+  return Number.isFinite(date.getTime()) && date.getUTCFullYear() <= 9999
+    ? date.toISOString().slice(0, 10)
+    : "";
 }
 
 export function CoverageFields({
@@ -36,72 +33,85 @@ export function CoverageFields({
   onChange: (start: string, end: string) => void;
 }) {
   const [resetKey, setResetKey] = useState(0);
-  const replaceDates = (nextStart: string, nextEnd: string) => {
-    onChange(nextStart, nextEnd);
-    setResetKey((key) => key + 1);
-  };
+  const [duration, setDuration] = useState<string | null>(null);
+  const [open, setOpen] = useState(Boolean(start || end));
+  const durationDays = duration ?? dayCount(start, end);
+
   return (
     <details
-      className="manual-options"
-      open={Boolean(start || end) || undefined}
+      className="manual-options coverage-period"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
       onInvalid={(event) => {
-        event.currentTarget.open = true;
+        setOpen(true);
         const outer = event.currentTarget.parentElement?.closest("details");
         if (outer) outer.open = true;
       }}
     >
-      <summary>{start && end ? `生效期（${start} 至 ${end}）` : "生效期"}</summary>
+      <summary>
+        生效期
+        {start && end && (
+          <small>
+            {start} 至 {end}
+          </small>
+        )}
+      </summary>
       <div className="form-stack">
         <div className="paired-fields">
-          <FormField label="生效开始">
+          <Field label="生效开始日">
             <Input
               type="date"
+              allowPartial
               resetKey={resetKey}
               value={start}
-              required={Boolean(end)}
-              onChange={(event) => onChange(event.target.value, end)}
+              required={Boolean(end || duration)}
+              onChange={(event) => {
+                const value = event.target.value;
+                onChange(value, duration && value ? inclusiveEnd(value, Number(duration)) : end);
+              }}
             />
-          </FormField>
-          <FormField label="生效结束">
+          </Field>
+          <Field label="生效结束日">
             <Input
               type="date"
+              allowPartial
               resetKey={resetKey}
               value={end}
               required={Boolean(start)}
               min={start || undefined}
-              onChange={(event) => onChange(start, event.target.value)}
+              onChange={(event) => {
+                setDuration(null);
+                onChange(start, event.target.value);
+              }}
             />
-          </FormField>
+          </Field>
         </div>
         <div className="coverage-shortcuts">
-          {shortcuts.map(([months, label]) => {
-            const range = monthRange(start || paymentDate, months);
-            return (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                key={months}
-                disabled={!range}
-                onClick={() => range && replaceDates(...range)}
-              >
-                {label}
-              </Button>
-            );
-          })}
+          <Field label="生效天数">
+            <Input
+              type="number"
+              min="1"
+              step="1"
+              value={durationDays}
+              onChange={(event) => {
+                const value = event.target.value;
+                const anchor = start || paymentDate;
+                setDuration(value || null);
+                onChange(anchor, inclusiveEnd(anchor, Number(value)));
+              }}
+            />
+          </Field>
           <Button
             type="button"
-            size="sm"
-            variant="outline"
-            disabled={!monthRange(paymentDate, 1, true)}
+            size="1"
+            variant="ghost"
+            disabled={!start && !end && !duration}
             onClick={() => {
-              const range = monthRange(paymentDate, 1, true);
-              if (range) replaceDates(...range);
+              setDuration(null);
+              setResetKey((key) => key + 1);
+              onChange("", "");
             }}
           >
-            下个自然月
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => replaceDates("", "")}>
             清除
           </Button>
         </div>

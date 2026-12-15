@@ -1,67 +1,138 @@
 .plans-toolbar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 1rem;
 }
-
-.expected-table {
-  min-width: 860px;
-  border-collapse: collapse;
+.plan-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border: 1px solid #e4edf8;
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 14px 34px -20px #264a7d42;
+  overflow: hidden;
 }
-
-.expected-table .data-row:hover {
-  background-color: var(--gray-2);
+.plan-row {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) minmax(8rem, auto) 6.2rem auto;
+  gap: 1.15rem;
+  align-items: center;
+  padding: 1.15rem 1.5rem;
 }
-
-.expected-table tbody .data-cell {
-  padding-block: var(--space-4);
+.plan-row + .plan-row {
+  border-top: 1px solid #ecf1f8;
 }
-
-.expected-title {
-  font-weight: 500;
-  color: var(--brand-ink);
+.plan-row small,
+.plan-scheduled {
+  display: block;
+  color: var(--muted, #637993);
+  font-size: 0.78rem;
 }
-
-.expected-amount {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+.plan-date strong {
+  font-size: 0.9rem;
 }
-
-.expected-date {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+.plan-date[data-due="true"] strong {
+  color: var(--blue, #255dc6);
 }
-
-.expected-actions-heading {
-  text-align: right;
-}
-
-.expected-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-1);
-}
-
-.plan-checkbox {
+.plan-description-cell {
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--font-size-2);
+  gap: 0.7rem;
+  overflow-wrap: anywhere;
 }
-
-.status-badge {
+.plan-symbol {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.4rem;
+  height: 2.4rem;
+  border-radius: 11px;
+  background: #eaf2ff;
+  color: #376cc9;
+}
+.plan-cycle {
+  color: var(--muted, #637993);
+  font-size: 0.9rem;
+}
+.plan-cycle small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.plan-amount {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  border-radius: 999px;
-  padding: var(--space-1) var(--space-2);
-  background-color: var(--gray-3);
-  color: var(--gray-11);
-  font-size: var(--font-size-1);
 }
-
-.status-overdue {
-  background-color: var(--red-3);
-  color: var(--red-11);
+.plan-actions,
+.plan-checkbox,
+.plan-footer,
+.plan-discard {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.plan-actions {
+  justify-content: flex-end;
+}
+.plan-dialog.rt-DialogContent {
+  width: min(91vw, 570px);
+}
+.plan-form .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.plan-form .coverage-period {
+  background: #f2f7ff;
+  border: 1px solid #dfe9f8;
+  padding: 14px;
+  border-radius: 12px;
+}
+.plan-form .plan-description {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.plan-footer {
+  justify-content: flex-end;
+}
+.plan-footer .plan-delete {
+  color: #a13932;
+  margin-inline-end: auto;
+}
+.plan-discard {
+  flex-wrap: wrap;
+  padding: 12px;
+  background: #fff5e8;
+  border-radius: 10px;
+}
+.plan-discard strong {
+  margin-inline-end: auto;
+  font-size: 0.9rem;
+}
+@media (max-width: 800px) {
+  .plan-row {
+    grid-template-columns: 4.4rem minmax(0, 1fr) auto;
+    gap: 0.6rem;
+    padding: 0.9rem;
+  }
+  .plan-cycle {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .plan-amount {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .plan-actions {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .plan-symbol {
+    display: none;
+  }
 }

@@ -1,4 +1,3 @@
-import { cn } from "@/lib/utils";
 import { Field, selectClass } from "@/components/form-fields";
 
 export function CategoryFields({
@@ -48,11 +47,5 @@ export function CategoryFields({
         </select>
       </Field>
     </div>
-  );
-}
-
-export function StateBadge({ state }: { state: string }) {
-  return (
-    <span className={cn("status-badge", state === "已过期" && "status-overdue")}>{state}</span>
   );
 }

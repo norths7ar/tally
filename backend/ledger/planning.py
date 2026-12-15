@@ -45,6 +45,8 @@ def insert_subscription(
     last_payment_date: str | None = None,
     coverage_unit: str | None = None,
     coverage_interval: int | None = None,
+    coverage_start: str | None = None,
+    coverage_start_anchor_day: int | None = None,
 ) -> int:
     amount_cents = to_cents(amount)
     cur = conn.execute(
@@ -53,8 +55,8 @@ def insert_subscription(
             start_date, next_renewal_date, end_date, category, subcategory,
             payment_method, auto_renew, status, notes, renewal_mode,
             renewal_interval, renewal_anchor_day, last_payment_date,
-            coverage_unit, coverage_interval)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            coverage_unit, coverage_interval, coverage_start, coverage_start_anchor_day)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             name,
             vendor,
@@ -75,6 +77,8 @@ def insert_subscription(
             last_payment_date,
             coverage_unit,
             coverage_interval,
+            coverage_start,
+            coverage_start_anchor_day,
         ),
     )
     return cur.lastrowid
@@ -116,6 +120,8 @@ def update_subscription(id_: int, **fields) -> None:
         "last_payment_date",
         "coverage_unit",
         "coverage_interval",
+        "coverage_start",
+        "coverage_start_anchor_day",
     }
     updates = {key: value for key, value in fields.items() if key in allowed}
     if not updates:
@@ -129,7 +135,8 @@ def update_subscription(id_: int, **fields) -> None:
     with closing(connect()) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         current = conn.execute(
-            "SELECT next_renewal_date, renewal_mode, renewal_anchor_day FROM subscriptions "
+            "SELECT next_renewal_date, renewal_mode, renewal_anchor_day, coverage_start, "
+            "coverage_start_anchor_day FROM subscriptions "
             "WHERE id = ?",
             (id_,),
         ).fetchone()
@@ -141,6 +148,12 @@ def update_subscription(id_: int, **fields) -> None:
             and current["renewal_anchor_day"] is not None
         ):
             updates.pop("renewal_anchor_day", None)
+        if (
+            updates.get("coverage_start") == current["coverage_start"]
+            and updates.get("renewal_mode") == current["renewal_mode"]
+            and current["coverage_start_anchor_day"] is not None
+        ):
+            updates.pop("coverage_start_anchor_day", None)
         set_clause = ", ".join(f"{key} = ?" for key in updates)
         conn.execute(
             f"UPDATE subscriptions SET {set_clause} WHERE id = ?",
@@ -164,15 +177,15 @@ def delete_subscription(id_: int) -> None:
 
 
 def next_renewal_date(subscription: dict, payment_date: str) -> str:
-    """Advance from the confirmed payment date without month-end drift."""
-    paid = date.fromisoformat(payment_date)
+    """Advance one installment from its scheduled date."""
+    scheduled = date.fromisoformat(subscription.get("next_renewal_date") or payment_date)
     interval = max(1, int(subscription.get("renewal_interval") or 1))
     mode = subscription.get("renewal_mode") or RENEWAL_MODE_SAME_DAY
     if mode == RENEWAL_MODE_FIXED_DAYS:
-        return _add_days(paid, interval).isoformat()
+        return _add_days(scheduled, interval).isoformat()
 
-    anchor_day = int(subscription.get("renewal_anchor_day") or paid.day)
-    return _add_months(paid, interval, anchor_day).isoformat()
+    anchor_day = int(subscription.get("renewal_anchor_day") or scheduled.day)
+    return _add_months(scheduled, interval, anchor_day).isoformat()
 
 
 def _add_months(start: date, months: int, anchor_day: int) -> date:
@@ -209,6 +222,32 @@ def _coverage_for_due_date(
     return start.isoformat(), end.isoformat()
 
 
+def _coverage_dates(payload: dict) -> tuple[str | None, str | None]:
+    start = payload.get("coverage_start")
+    end = payload.get("coverage_end")
+    if (start is None) != (end is None):
+        raise ValueError("请同时设置生效开始日和结束日")
+    if (
+        start is not None
+        and end is not None
+        and date.fromisoformat(end) < date.fromisoformat(start)
+    ):
+        raise ValueError("生效结束日不能早于开始日")
+    return start, end
+
+
+def _next_coverage_start(item: dict) -> str | None:
+    value = item.get("coverage_start")
+    if value is None:
+        return None
+    start = date.fromisoformat(value)
+    interval = max(1, int(item.get("renewal_interval") or 1))
+    if item["renewal_mode"] == RENEWAL_MODE_FIXED_DAYS:
+        return _add_days(start, interval).isoformat()
+    anchor = int(item.get("coverage_start_anchor_day") or start.day)
+    return _add_months(start, interval, anchor).isoformat()
+
+
 def record_subscription_payment(
     conn,
     subscription_id: int,
@@ -218,6 +257,7 @@ def record_subscription_payment(
     category: str | None,
     subcategory: str | None,
     notes: str | None,
+    coverage: tuple[str | None, str | None] | None = None,
 ) -> int:
     raw_subscription = conn.execute(
         "SELECT * FROM subscriptions WHERE id = ?", (subscription_id,)
@@ -225,10 +265,14 @@ def record_subscription_payment(
     if raw_subscription is None:
         raise ValueError("订阅不存在")
     subscription = _normalize_subscription(raw_subscription)
-    start, end = _coverage_for_due_date(
-        subscription["next_renewal_date"],
-        subscription["coverage_unit"],
-        subscription["coverage_interval"],
+    start, end = (
+        coverage
+        if coverage is not None
+        else _coverage_for_due_date(
+            subscription["coverage_start"] or subscription["next_renewal_date"],
+            subscription["coverage_unit"],
+            subscription["coverage_interval"],
+        )
     )
     next_date = next_renewal_date(subscription, payment_date)
     transaction_id = insert_transaction(
@@ -248,9 +292,16 @@ def record_subscription_payment(
         """UPDATE subscriptions
            SET last_payment_date = ?,
                start_date = COALESCE(start_date, ?),
-               next_renewal_date = ?
+               next_renewal_date = ?,
+               coverage_start = ?
            WHERE id = ?""",
-        (payment_date, payment_date, next_date, subscription_id),
+        (
+            payment_date,
+            payment_date,
+            next_date,
+            _next_coverage_start(subscription),
+            subscription_id,
+        ),
     )
     return transaction_id
 
@@ -265,6 +316,8 @@ def create_subscription_from_transaction(
     renewal_anchor_day: int | None,
     coverage_unit: str | None = None,
     coverage_interval: int | None = None,
+    coverage_start: str | None = None,
+    coverage_end: str | None = None,
 ) -> int:
     transaction = conn.execute(
         "SELECT * FROM transactions WHERE id = ?", (transaction_id,)
@@ -277,7 +330,12 @@ def create_subscription_from_transaction(
     if item.get("subscription_id") is not None:
         raise ValueError("这笔支出已经关联周期性付款")
 
-    _coverage_for_due_date(next_renewal_date, coverage_unit, coverage_interval)
+    if coverage_start is not None and coverage_end is not None:
+        coverage_unit = "days"
+        coverage_interval = (
+            date.fromisoformat(coverage_end) - date.fromisoformat(coverage_start)
+        ).days + 1
+    _coverage_for_due_date(coverage_start or next_renewal_date, coverage_unit, coverage_interval)
     subscription_id = insert_subscription(
         conn,
         name,
@@ -293,6 +351,10 @@ def create_subscription_from_transaction(
         last_payment_date=item["date"],
         coverage_unit=coverage_unit,
         coverage_interval=coverage_interval,
+        coverage_start=coverage_start,
+        coverage_start_anchor_day=date.fromisoformat(coverage_start).day
+        if coverage_start
+        else None,
     )
     conn.execute(
         "UPDATE transactions SET subscription_id = ? WHERE id = ?",
@@ -315,13 +377,15 @@ def insert_planned_expense(
     category: str | None = None,
     subcategory: str | None = None,
     notes: str | None = None,
+    coverage_start: str | None = None,
+    coverage_end: str | None = None,
 ) -> int:
     amount_cents = to_cents(amount)
     cur = conn.execute(
         """INSERT INTO planned_expenses
            (description, amount, amount_cents, due_date, category, subcategory,
-            notes, status)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            notes, status, coverage_start, coverage_end)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             description,
             amount_cents / 100,
@@ -331,6 +395,8 @@ def insert_planned_expense(
             subcategory,
             notes,
             PLANNED_EXPENSE_STATUS_OPEN,
+            coverage_start,
+            coverage_end,
         ),
     )
     return cur.lastrowid
@@ -357,6 +423,8 @@ def update_planned_expense(id_: int, **fields) -> None:
         "category",
         "subcategory",
         "notes",
+        "coverage_start",
+        "coverage_end",
     }
     updates = {key: value for key, value in fields.items() if key in allowed}
     if not updates:
@@ -394,6 +462,7 @@ def confirm_planned_expense(
     category: str | None,
     subcategory: str | None,
     notes: str | None,
+    coverage: tuple[str | None, str | None] | None = None,
 ) -> int:
     plan = conn.execute(
         "SELECT * FROM planned_expenses WHERE id = ? AND status = ?",
@@ -404,6 +473,9 @@ def confirm_planned_expense(
     if dict(plan).get("subscription_id") is not None:
         raise ValueError("订阅预计支出必须通过订阅付款流程确认")
 
+    start, end = (
+        coverage if coverage is not None else (plan["coverage_start"], plan["coverage_end"])
+    )
     transaction_id = insert_transaction(
         conn,
         TYPE_EXPENSE,
@@ -413,6 +485,8 @@ def confirm_planned_expense(
         category=category,
         subcategory=subcategory,
         notes=notes,
+        coverage_start=start,
+        coverage_end=end,
     )
     conn.execute(
         """UPDATE planned_expenses
@@ -443,7 +517,11 @@ def _recurring_fields(payload: dict) -> dict:
     if due is None:
         raise ValueError("周期性付款必须设置付款日")
     unit, interval = payload.get("coverage_unit"), payload.get("coverage_interval")
-    _coverage_for_due_date(due, unit, interval)
+    start, end = _coverage_dates(payload)
+    if start is not None and end is not None:
+        unit = "days"
+        interval = (date.fromisoformat(end) - date.fromisoformat(start)).days + 1
+    _coverage_for_due_date(start or due, unit, interval)
     mode = payload["renewal_mode"]
     return {
         "next_renewal_date": due,
@@ -454,12 +532,9 @@ def _recurring_fields(payload: dict) -> dict:
         else None,
         "coverage_unit": unit,
         "coverage_interval": interval,
+        "coverage_start": start,
+        "coverage_start_anchor_day": date.fromisoformat(start).day if start else None,
     }
-
-
-def _validate_one_time_plan(payload: dict) -> None:
-    if payload.get("coverage_unit") is not None or payload.get("coverage_interval") is not None:
-        raise ValueError("只有周期性付款可以设置自动生效期")
 
 
 def create_expected(payload: dict, idempotency_key: str) -> dict:
@@ -476,7 +551,6 @@ def create_expected(payload: dict, idempotency_key: str) -> dict:
                 **_recurring_fields(payload),
             )
             return {"id": record_id, "source": "subscription"}
-        _validate_one_time_plan(payload)
         record_id = insert_planned_expense(
             conn,
             payload["description"],
@@ -485,6 +559,7 @@ def create_expected(payload: dict, idempotency_key: str) -> dict:
             payload.get("category"),
             payload.get("subcategory"),
             payload.get("notes"),
+            *_coverage_dates(payload),
         )
         return {"id": record_id, "source": "plan"}
 
@@ -505,7 +580,7 @@ def update_expected(source: str, record_id: int, payload: dict) -> None:
             **_recurring_fields(payload),
         )
         return
-    _validate_one_time_plan(payload)
+    start, end = _coverage_dates(payload)
     update_planned_expense(
         record_id,
         description=payload["description"],
@@ -514,11 +589,20 @@ def update_expected(source: str, record_id: int, payload: dict) -> None:
         category=payload.get("category"),
         subcategory=payload.get("subcategory"),
         notes=payload.get("notes"),
+        coverage_start=start,
+        coverage_end=end,
     )
 
 
 def confirm_expected(source: str, record_id: int, payload: dict, idempotency_key: str) -> dict:
     def insert(conn) -> dict:
+        if date.fromisoformat(payload["payment_date"]) > date.today():
+            raise ValueError("实际付款日不能晚于今天")
+        coverage = (
+            _coverage_dates(payload)
+            if "coverage_start" in payload or "coverage_end" in payload
+            else None
+        )
         if source == "subscription":
             transaction_id = record_subscription_payment(
                 conn,
@@ -529,6 +613,7 @@ def confirm_expected(source: str, record_id: int, payload: dict, idempotency_key
                 payload.get("category"),
                 payload.get("subcategory"),
                 payload.get("notes"),
+                coverage,
             )
         else:
             transaction_id = confirm_planned_expense(
@@ -540,6 +625,7 @@ def confirm_expected(source: str, record_id: int, payload: dict, idempotency_key
                 payload.get("category"),
                 payload.get("subcategory"),
                 payload.get("notes"),
+                coverage,
             )
         return {"transaction_id": transaction_id}
 
@@ -579,6 +665,11 @@ def _find_expected(source: str, record_id: int) -> dict:
 def _expected_subscription(item: dict) -> dict:
     interval = max(1, int(item.get("renewal_interval") or 1))
     mode = item.get("renewal_mode") or RENEWAL_MODE_SAME_DAY
+    start, end = _coverage_for_due_date(
+        item.get("coverage_start") or item.get("next_renewal_date"),
+        item.get("coverage_unit"),
+        item.get("coverage_interval"),
+    )
     return {
         "id": item["id"],
         "source": "subscription",
@@ -593,6 +684,8 @@ def _expected_subscription(item: dict) -> dict:
         "renewal_interval": interval,
         "coverage_unit": item.get("coverage_unit"),
         "coverage_interval": item.get("coverage_interval"),
+        "coverage_start": start,
+        "coverage_end": end,
         "state": _due_state(item.get("next_renewal_date")),
     }
 
@@ -612,6 +705,8 @@ def _expected_plan(item: dict) -> dict:
         "renewal_interval": None,
         "coverage_unit": None,
         "coverage_interval": None,
+        "coverage_start": item.get("coverage_start"),
+        "coverage_end": item.get("coverage_end"),
         "state": _due_state(item.get("due_date")),
     }
 
@@ -643,6 +738,7 @@ def create_subscription(transaction_id: int, payload: dict, idempotency_key: str
             payload.get("renewal_anchor_day"),
             payload.get("coverage_unit"),
             payload.get("coverage_interval"),
+            *_coverage_dates(payload),
         )
         return {"id": subscription_id}
 

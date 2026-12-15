@@ -66,12 +66,6 @@ def create_tables(connection: sqlite3.Connection) -> None:
             created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
         )
     """)
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS capture_phrases (
-            text TEXT PRIMARY KEY,
-            created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
-        )
-    """)
     connection.execute(f"""
         CREATE TABLE IF NOT EXISTS transactions (
             id                  INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -143,6 +137,8 @@ def create_tables(connection: sqlite3.Connection) -> None:
             last_payment_date       TEXT,
             coverage_unit           TEXT,
             coverage_interval       INTEGER,
+            coverage_start          TEXT,
+            coverage_start_anchor_day INTEGER,
             created_at              TEXT DEFAULT (datetime('now', 'localtime')),
             CHECK ((coverage_unit IS NULL AND coverage_interval IS NULL) OR
                 (coverage_unit IS NOT NULL AND coverage_unit IN ('months', 'days')
@@ -161,6 +157,8 @@ def create_tables(connection: sqlite3.Connection) -> None:
             notes           TEXT,
             subscription_id INTEGER,
             transaction_id  INTEGER,
+            coverage_start  TEXT,
+            coverage_end    TEXT,
             status          TEXT NOT NULL DEFAULT 'open',
             created_at      TEXT DEFAULT (datetime('now', 'localtime'))
         )

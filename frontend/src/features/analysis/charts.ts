@@ -18,54 +18,56 @@ echarts.use([
 export function lineOption(
   rows: { date: string; expense: number }[],
   elapsedDays: number,
-  budgetLimit?: number | null,
+  budgetLimit: number | null | undefined,
+  showProjection: boolean,
 ) {
   const split = Math.max(0, Math.min(elapsedDays, rows.length));
-  const maxExpense = Math.max(...rows.map((row) => row.expense), 0);
-  const showBudgetInAxis =
-    budgetLimit != null && (maxExpense >= budgetLimit * 0.5 || split >= rows.length);
 
   const markLine =
     budgetLimit != null
       ? {
           silent: true,
           symbol: "none",
-          lineStyle: { type: "dashed" as const, color: "#c2410c", opacity: 0.55 },
+          lineStyle: { color: "#c9893c", width: 1.5 },
           label: {
             formatter: () => `预算 ${money(budgetLimit)}`,
             position: "insideEndTop" as const,
-            color: "#9a3412",
+            color: "#8b5319",
           },
           data: [{ yAxis: budgetLimit }],
         }
-      : undefined;
+      : { data: [] };
 
   const series = [];
   if (split > 0) {
     series.push({
+      id: "actual",
       name: "累计净支出",
       type: "line",
-      showSymbol: rows.length < 15,
+      showSymbol: split === 1,
       data: rows.map((row, index) => (index < split ? row.expense : null)),
-      itemStyle: { color: "#4d4d4d" },
+      itemStyle: { color: "#2861cf" },
       lineStyle: { width: 3 },
       areaStyle: {
-        color: "#4d4d4d",
-        opacity: 0.07,
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: "#70a1f44a" },
+          { offset: 1, color: "#d7e8ff12" },
+        ]),
       },
       markLine,
     });
   }
-  if (split < rows.length) {
+  if (showProjection) {
     const startIndex = Math.max(0, split - 1);
     series.push({
-      name: "未到日期",
+      id: "projection",
+      name: "后续已付摊销",
       type: "line",
       showSymbol: false,
       data: rows.map((row, index) => (index >= startIndex ? row.expense : null)),
-      itemStyle: { color: "#8c8c8c" },
-      lineStyle: { width: 2, type: "dashed" as const, color: "#8c8c8c" },
-      ...(series.length === 0 ? { markLine } : {}),
+      itemStyle: { color: "#628ed8" },
+      lineStyle: { width: 2, type: "dashed" as const, color: "#628ed8" },
+      markLine: series.length === 0 ? markLine : { data: [] },
     });
   }
 
@@ -81,7 +83,7 @@ export function lineOption(
         const point = valid[0];
         if (!point) return "";
         const index = point.dataIndex ?? 0;
-        const suffix = index >= split ? "（未到日期）" : "";
+        const suffix = index >= split ? "（含后续已付摊销）" : "";
         return `${point.axisValueLabel ?? ""}${suffix}<br/>累计净支出：${money(Number(point.value))}`;
       },
     },
@@ -93,11 +95,12 @@ export function lineOption(
     },
     yAxis: {
       type: "value",
-      ...(showBudgetInAxis && budgetLimit != null
+      splitLine: { lineStyle: { color: "#e5edf7" } },
+      ...(budgetLimit != null
         ? { max: (value: { max: number }) => Math.max(value.max, budgetLimit) }
         : {}),
     },
-    series,
+    series: series.length ? series : [{ type: "line", data: [], markLine }],
   };
 }
 
@@ -112,13 +115,14 @@ export function barOption(rows: { label: string; expense: number; income: number
     yAxis: { type: "value" },
     series: [
       {
+        id: "net",
         name: "净支出",
         type: "bar",
         barMaxWidth: 40,
         data: rows.map(netExpense),
         itemStyle: {
           borderRadius: 5,
-          color: "#4d4d4d",
+          color: "#3f74d4",
         },
       },
     ],

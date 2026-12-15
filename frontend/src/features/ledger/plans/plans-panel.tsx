@@ -1,9 +1,10 @@
+import { keys } from "@/api/query-keys";
+import { Button } from "@radix-ui/themes";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/api/client";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+
 import { Feedback } from "@/components/form-fields";
 import { ExpectedForm } from "./expected-form";
 import { ExpectedTable } from "./expected-table";
@@ -12,14 +13,14 @@ import "./plans-panel.css";
 
 export function PlansPanel() {
   const [action, setAction] = useState<ExpectedAction | null>(null);
-  const plans = useQuery({ queryKey: ["ledger", "plans"], queryFn: api.plans });
+  const plans = useQuery({ queryKey: keys.plans, queryFn: api.plans });
   return (
     <div className="page-stack">
       <div className="plans-toolbar">
         <h2 className="section-title">付款计划</h2>
-        <Button onClick={() => setAction({ mode: "create" })}>
+        <Button type="button" variant="ghost" onClick={() => setAction({ mode: "create" })}>
           <Plus size={16} />
-          新增付款计划
+          新增计划
         </Button>
       </div>
       {plans.isPending ? (
@@ -29,11 +30,7 @@ export function PlansPanel() {
       ) : (
         <ExpectedTable records={plans.data.expected} onAction={setAction} />
       )}
-      <Dialog open={action !== null} onOpenChange={(open) => !open && setAction(null)}>
-        <DialogContent>
-          {action && <ExpectedForm action={action} onDone={() => setAction(null)} />}
-        </DialogContent>
-      </Dialog>
+      {action && <ExpectedForm action={action} onDone={() => setAction(null)} />}
     </div>
   );
 }

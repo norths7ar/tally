@@ -1,15 +1,27 @@
 import type { Transaction } from "@/api/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { unique } from "./utils";
+import { formatDate } from "./utils";
+
+function monthRange(date: Date, offset = 0) {
+  return [
+    formatDate(new Date(date.getFullYear(), date.getMonth() + offset, 1)),
+    formatDate(new Date(date.getFullYear(), date.getMonth() + offset + 1, 0)),
+  ] as const;
+}
+
 export function useLedgerFilters(allRows: Transaction[]) {
   const [params, setParams] = useSearchParams();
   const typeFilter = params.get("type") || "全部";
   const categoryFilter = params.get("category") || "全部";
   const subcategoryFilter = params.get("subcategory") || "全部";
   const search = params.get("q") || "";
-  const startDate = params.get("from") || "";
-  const endDate = params.get("to") || "";
+  const monthFilter = !params.has("from") && !params.has("to") && params.get("period") !== "all";
+  const current = monthRange(new Date());
+  const startDate = monthFilter ? current[0] : params.get("from") || "";
+  const endDate = monthFilter ? current[1] : params.get("to") || "";
+  const month = startDate ? monthRange(new Date(`${startDate}T12:00:00`)) : null;
+  const activeMonth = month?.[0] === startDate && month[1] === endDate ? startDate : null;
   const coveredOnly = params.get("covered") === "1";
   const [dateResetKey, setDateResetKey] = useState(0);
   const invalidRange = Boolean(startDate && endDate && startDate > endDate);
@@ -30,18 +42,20 @@ export function useLedgerFilters(allRows: Transaction[]) {
           if (value && value !== "全部") next.set(key, value);
           else next.delete(key);
         });
+        if (("from" in changes || "to" in changes) && !next.has("from") && !next.has("to")) {
+          next.set("period", "all");
+        } else if ("from" in changes || "to" in changes) {
+          next.delete("period");
+        }
         return next;
       },
       { replace: true },
     );
   };
-  const selectMonth = (offset: number) => {
-    const now = new Date();
-    const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-    const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
-    const format = (value: Date) =>
-      `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
-    updateFilters({ from: format(first), to: format(last) });
+  const selectMonth = (offset: number, relative = false) => {
+    const pivot = relative && activeMonth ? new Date(`${activeMonth}T12:00:00`) : new Date();
+    const [from, to] = monthRange(pivot, offset);
+    updateFilters({ from, to });
   };
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
@@ -63,45 +77,42 @@ export function useLedgerFilters(allRows: Transaction[]) {
     window.addEventListener("keydown", focusSearch);
     return () => window.removeEventListener("keydown", focusSearch);
   }, []);
-  const filteredRows = useMemo(() => {
+  const scopedRows = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase();
     return allRows.filter((row) => {
       if (invalidRange || (startDate && row.date < startDate) || (endDate && row.date > endDate))
         return false;
-      if (typeFilter !== "全部" && row.type !== typeFilter) return false;
-      if (categoryFilter !== "全部" && row.category !== categoryFilter) return false;
-      if (subcategoryFilter !== "全部" && row.subcategory !== subcategoryFilter) return false;
       if (coveredOnly && (!row.coverage_start || !row.coverage_end)) return false;
       if (!needle) return true;
       return [row.description, row.category, row.subcategory, row.notes]
         .filter(Boolean)
         .some((value) => value!.toLocaleLowerCase().includes(needle));
     });
-  }, [
-    allRows,
-    categoryFilter,
-    search,
-    subcategoryFilter,
-    typeFilter,
-    startDate,
-    endDate,
-    invalidRange,
-    coveredOnly,
-  ]);
+  }, [allRows, search, startDate, endDate, invalidRange, coveredOnly]);
 
+  const filteredRows = useMemo(
+    () =>
+      scopedRows.filter(
+        (row) =>
+          (typeFilter === "全部" || row.type === typeFilter) &&
+          (categoryFilter === "全部" || row.category === categoryFilter) &&
+          (subcategoryFilter === "全部" || row.subcategory === subcategoryFilter),
+      ),
+    [scopedRows, typeFilter, categoryFilter, subcategoryFilter],
+  );
   const categoryOptions = useMemo(() => {
-    const source =
-      typeFilter === "全部" ? allRows : allRows.filter((row) => row.type === typeFilter);
-    return unique(source.map((row) => row.category));
-  }, [allRows, typeFilter]);
-  const subcategoryOptions = useMemo(() => {
-    return unique(
-      allRows
-        .filter((row) => typeFilter === "全部" || row.type === typeFilter)
-        .filter((row) => categoryFilter === "全部" || row.category === categoryFilter)
-        .map((row) => row.subcategory),
-    );
-  }, [allRows, categoryFilter, typeFilter]);
+    const options = new Map<string, Set<string>>();
+    for (const row of allRows) {
+      if (typeFilter !== "全部" && row.type !== typeFilter) continue;
+      if (!row.category) continue;
+      if (!options.has(row.category)) options.set(row.category, new Set());
+      if (row.subcategory) options.get(row.category)?.add(row.subcategory);
+    }
+    if (categoryFilter !== "全部" && !options.has(categoryFilter))
+      options.set(categoryFilter, new Set());
+    if (subcategoryFilter !== "全部") options.get(categoryFilter)?.add(subcategoryFilter);
+    return options;
+  }, [allRows, typeFilter, categoryFilter, subcategoryFilter]);
 
   return {
     filteredRows,
@@ -113,7 +124,8 @@ export function useLedgerFilters(allRows: Transaction[]) {
     endDate,
     coveredOnly,
     categoryOptions,
-    subcategoryOptions,
+    activeMonth,
+    scopedRows,
     searchInput,
     searchDraft,
     setSearchDraft,

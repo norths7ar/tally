@@ -7,11 +7,6 @@ export function categoryLabel(record: { category?: string | null; subcategory?: 
   return [record.category, record.subcategory].filter(Boolean).join(" / ") || "—";
 }
 
-export function coverageDurationLabel(record: ExpectedRecord) {
-  if (record.coverage_unit == null || record.coverage_interval == null) return "";
-  return `${record.coverage_interval} ${record.coverage_unit === "months" ? "个月" : "天"}`;
-}
-
 export function categoryValues(
   categories: Record<string, string[]>,
   category: string,

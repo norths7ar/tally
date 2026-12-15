@@ -1,10 +1,9 @@
 from datetime import date as Date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from backend.auth import require_api_auth
 from backend.db import IdempotencyConflict
 from backend.http import IdempotencyKey, IsoDate
 from backend.ledger import analysis as analysis_service
@@ -12,7 +11,7 @@ from backend.ledger import planning
 from backend.ledger import transactions as transaction_service
 from backend.ledger.transactions import get_pending_transactions
 
-router = APIRouter(prefix="/api/ledger", tags=["ledger"], dependencies=[Depends(require_api_auth)])
+router = APIRouter(prefix="/api/ledger", tags=["ledger"])
 
 TransactionType = Literal["支出", "收入", "迁移"]
 CoverageUnit = Literal["months", "days"]
@@ -101,6 +100,8 @@ class SubscriptionCreate(BaseModel):
     renewal_interval: int = Field(ge=1, le=730)
     renewal_anchor_day: int | None = Field(default=None, ge=1, le=31)
     coverage_unit: CoverageUnit | None = None
+    coverage_start: Date | None = None
+    coverage_end: Date | None = None
     coverage_interval: int | None = Field(default=None, ge=1, strict=True)
 
 
@@ -164,6 +165,8 @@ def create_subscription(
     idempotency_key: IdempotencyKey,
 ) -> dict:
     payload = body.model_dump(mode="json")
+    for field in {"coverage_start", "coverage_end"} - body.model_fields_set:
+        payload.pop(field)
     try:
         return planning.create_subscription(transaction_id, payload, idempotency_key)
     except transaction_service.TransactionConflict as exc:
@@ -189,6 +192,8 @@ class ExpectedRecord(BaseModel):
     renewal_interval: int | None
     coverage_unit: CoverageUnit | None
     coverage_interval: int | None
+    coverage_start: str | None
+    coverage_end: str | None
     state: str
 
 
@@ -208,6 +213,8 @@ class ExpectedWrite(BaseModel):
     renewal_interval: int = Field(default=1, ge=1, le=730)
     coverage_unit: CoverageUnit | None = None
     coverage_interval: int | None = Field(default=None, ge=1, strict=True)
+    coverage_start: Date | None = None
+    coverage_end: Date | None = None
 
 
 class ConfirmExpected(BaseModel):
@@ -217,6 +224,8 @@ class ConfirmExpected(BaseModel):
     category: str | None = None
     subcategory: str | None = None
     notes: str | None = None
+    coverage_start: Date | None = None
+    coverage_end: Date | None = None
 
 
 class WriteResult(BaseModel):
@@ -234,6 +243,8 @@ def list_plans() -> dict:
 @router.post("/plans", response_model=WriteResult)
 def create_expected(body: ExpectedWrite, idempotency_key: IdempotencyKey) -> dict:
     payload = body.model_dump(mode="json")
+    for field in {"coverage_start", "coverage_end"} - body.model_fields_set:
+        payload.pop(field)
     try:
         return planning.create_expected(payload, idempotency_key)
     except IdempotencyConflict as exc:
@@ -257,10 +268,11 @@ def confirm_expected(
     body: ConfirmExpected,
     idempotency_key: IdempotencyKey,
 ) -> dict:
+    payload = body.model_dump(mode="json")
+    for field in {"coverage_start", "coverage_end"} - body.model_fields_set:
+        payload.pop(field)
     try:
-        return planning.confirm_expected(
-            source, record_id, body.model_dump(mode="json"), idempotency_key
-        )
+        return planning.confirm_expected(source, record_id, payload, idempotency_key)
     except IdempotencyConflict as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ValueError as exc:

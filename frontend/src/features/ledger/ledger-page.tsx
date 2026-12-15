@@ -1,4 +1,5 @@
-import { settingsApi } from "@/api/client";
+import { keys } from "@/api/query-keys";
+import { IconButton } from "@radix-ui/themes";
 import { transactionColumns } from "./columns";
 import { LedgerFilters } from "./ledger-filters";
 import { LedgerTable } from "./ledger-table";
@@ -11,15 +12,15 @@ import {
   useReactTable,
   type SortingState,
 } from "@tanstack/react-table";
-import { Download } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
-import { api, type Transaction } from "@/api/client";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { api, settingsApi, type Transaction } from "@/api/client";
 import { invalidateFinance } from "@/api/invalidate";
 import { RecordActions } from "@/components/record-actions";
-import { Button } from "@/components/ui/button";
+
 import { useRecordSelection } from "@/lib/use-record-selection";
-import { csvCell } from "./utils";
+import { csvCell, formatMoney, signedExpense } from "./utils";
 import { BulkTransactionEditor } from "./bulk-editor";
 import { TransactionEditor } from "./transaction-editor";
 import "./ledger-page.css";
@@ -31,29 +32,22 @@ export function LedgerPage() {
     next.delete("tab");
     return <Navigate to={{ pathname: "/record", search: next.toString() }} replace />;
   }
-  return (
-    <section className="page-stack">
-      <header className="page-heading">
-        <h1 className="page-title">账目</h1>
-      </header>
-      <LedgerTransactions />
-    </section>
-  );
+  return <LedgerTransactions />;
 }
 
 function LedgerTransactions() {
   const queryClient = useQueryClient();
   const transactions = useQuery({
-    queryKey: ["ledger", "transactions"],
+    queryKey: keys.transactions,
     queryFn: api.transactions,
   });
   const categories = useQuery({
-    queryKey: ["settings"],
+    queryKey: keys.settings,
     queryFn: settingsApi.get,
     select: (settings) => settings.records.categories,
   });
-  const [sorting, setSorting] = useState<SortingState>([]);
-  const { rowSelection, setRowSelection, selectedIds, rowEvents } = useRecordSelection();
+  const [sorting, setSorting] = useState<SortingState>([{ id: "date", desc: true }]);
+  const { rowSelection, setRowSelection, selectedIds } = useRecordSelection();
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [bulkEditing, setBulkEditing] = useState(false);
 
@@ -69,6 +63,20 @@ function LedgerTransactions() {
     endDate,
     coveredOnly,
   } = filters;
+  const expense = filteredRows.reduce(
+    (cents, row) =>
+      cents +
+      (row.type === "支出" || (row.category === "退款" && row.refund_for_id != null)
+        ? signedExpense(row)
+        : 0),
+    0,
+  );
+  const net = filteredRows.reduce((cents, row) => cents + signedExpense(row), 0);
+  const monthLabel = filters.activeMonth
+    ? new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long" }).format(
+        new Date(`${filters.activeMonth}T12:00:00`),
+      )
+    : "自定义日期";
   const table = useReactTable({
     data: filteredRows,
     columns: transactionColumns,
@@ -105,7 +113,7 @@ function LedgerTransactions() {
     mutationFn: api.deleteTransactions,
     onSuccess: (_, ids) => {
       void invalidateFinance(queryClient);
-      queryClient.setQueryData<Transaction[]>(["ledger", "transactions"], (current = []) =>
+      queryClient.setQueryData<Transaction[]>(keys.transactions, (current = []) =>
         current.filter((row) => !ids.includes(row.id)),
       );
       setRowSelection({});
@@ -140,22 +148,66 @@ function LedgerTransactions() {
   };
 
   return (
-    <div className="page-stack">
-      <div className="ledger-export">
-        <Button variant="outline" onClick={exportCsv} disabled={!filteredRows.length}>
-          <Download size={16} />
-          导出当前结果
-        </Button>
+    <section className="page-stack ledger-page">
+      <header className="page-heading ledger-heading">
+        <h1 className="page-title">账目</h1>
+        <div className="ledger-month">
+          <IconButton
+            type="button"
+            size="2"
+            variant="ghost"
+            aria-label="上一月"
+            onClick={() => filters.selectMonth(-1, true)}
+          >
+            <ChevronLeft size={18} />
+          </IconButton>
+          <strong>{monthLabel}</strong>
+          <IconButton
+            type="button"
+            size="2"
+            variant="ghost"
+            aria-label="下一月"
+            onClick={() => filters.selectMonth(1, true)}
+          >
+            <ChevronRight size={18} />
+          </IconButton>
+        </div>
+      </header>
+      <div className="ledger-statement">
+        <div>
+          <span>支出</span>
+          <strong>{formatMoney(expense / 100)}</strong>
+        </div>
+        <div>
+          <span>收入</span>
+          <b>{formatMoney((expense - net) / 100)}</b>
+        </div>
+        <div>
+          <span>净支出</span>
+          <b>{formatMoney(net / 100)}</b>
+        </div>
+        <Link to="/analysis">
+          开销分析 <ArrowUpRight size={16} aria-hidden />
+        </Link>
+        <svg viewBox="0 0 520 160" preserveAspectRatio="none" aria-hidden="true">
+          {Array.from({ length: 17 }, (_, i) => (
+            <path
+              key={i}
+              d={`M-10 ${160 + i * 3} Q90 ${166 - i * 3} 198 ${108 + i * 3} T395 ${62 + i * 4} T560 ${18 + i * 6}`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1"
+            />
+          ))}
+        </svg>
       </div>
 
-      <LedgerFilters filters={filters} />
+      <LedgerFilters filters={filters} table={table} onExport={exportCsv} />
       <LedgerTable
         table={table}
-        selectedCount={selectedIds.length}
         rowCount={filteredRows.length}
         pending={transactions.isPending}
         error={transactions.error}
-        rowEvents={rowEvents}
         onEdit={setEditing}
       />
 
@@ -175,7 +227,7 @@ function LedgerTransactions() {
           onClose={() => setBulkEditing(false)}
           onSaved={(changes) => {
             invalidateFinance(queryClient);
-            queryClient.setQueryData<Transaction[]>(["ledger", "transactions"], (current = []) =>
+            queryClient.setQueryData<Transaction[]>(keys.transactions, (current = []) =>
               current.map((row) =>
                 selectedIds.includes(row.id)
                   ? {
@@ -193,25 +245,27 @@ function LedgerTransactions() {
         />
       )}
 
-      <TransactionEditor
-        transaction={editing}
-        transactions={allRows}
-        categories={categories.data ?? {}}
-        onClose={() => setEditing(null)}
-        onSaved={(updated) => {
-          invalidateFinance(queryClient);
-          queryClient.setQueryData<Transaction[]>(["ledger", "transactions"], (current = []) =>
-            current.map((row) => (row.id === updated.id ? updated : row)),
-          );
-          setEditing(null);
-        }}
-        onRefresh={() => {
-          void invalidateFinance(queryClient);
-          setRowSelection({});
-          setEditing(null);
-        }}
-      />
-    </div>
+      {editing && (
+        <TransactionEditor
+          transaction={editing}
+          transactions={allRows}
+          categories={categories.data ?? {}}
+          onClose={() => setEditing(null)}
+          onSaved={(updated) => {
+            invalidateFinance(queryClient);
+            queryClient.setQueryData<Transaction[]>(keys.transactions, (current = []) =>
+              current.map((row) => (row.id === updated.id ? updated : row)),
+            );
+            setEditing(null);
+          }}
+          onRefresh={() => {
+            void invalidateFinance(queryClient);
+            setRowSelection({});
+            setEditing(null);
+          }}
+        />
+      )}
+    </section>
   );
 }
 

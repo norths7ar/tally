@@ -52,8 +52,8 @@ def get_period_data(start_date: str, end_date: str, basis: str = "cash") -> dict
     """Aggregate the same signed contributions used for transaction drilldown."""
     with closing(connect()) as conn:
         rows = conn.execute(
-            "SELECT * FROM transactions WHERE type IN (?, ?) ORDER BY date, id",
-            (TYPE_INCOME, TYPE_EXPENSE),
+            "SELECT * FROM transactions WHERE type IN (?, ?) AND date <= ? ORDER BY date, id",
+            (TYPE_INCOME, TYPE_EXPENSE, date.today().isoformat()),
         ).fetchall()
     transactions = [normalize_transaction(row) for row in rows]
     by_id = {row["id"]: row for row in transactions}
