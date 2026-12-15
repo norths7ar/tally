@@ -1,50 +1,110 @@
+.editor-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
 .form-input {
   width: 100%;
 }
-.app-button.rt-IconButton {
+.rt-IconButton.rt-variant-ghost {
   margin: 0;
 }
 
-.app-button {
+:is(.rt-Button, .rt-IconButton, .rt-CheckboxRoot) {
   transition:
     background-color 160ms,
-    box-shadow 160ms,
+    box-shadow 180ms,
     transform 160ms;
 }
-.app-button:active:not(:disabled) {
+:is(.rt-Button, .rt-IconButton):active:not(:disabled) {
   transform: translateY(1px);
 }
-.app-button.rt-variant-solid:not(:disabled) {
-  box-shadow: 0 3px 8px #4d4d4d1c;
+.rt-Button:not(.rt-variant-ghost) {
+  border-radius: 8px;
+  font-weight: 500;
 }
-.app-button.rt-variant-solid:hover:not(:disabled) {
-  box-shadow: 0 5px 14px #4d4d4d30;
+.rt-Button.rt-variant-solid:where([data-accent-color=""], :not([data-accent-color])):not(
+    :disabled
+  ) {
+  background: linear-gradient(175deg, #3979ee, #235bd0);
+  box-shadow:
+    inset 0 1px #ffffff52,
+    inset 0 0 0 1px #134db629,
+    0 3px 7px #15429525;
+}
+.rt-Button.rt-variant-solid:hover:where([data-accent-color=""], :not([data-accent-color])):not(
+    :disabled
+  ) {
+  box-shadow:
+    inset 0 1px #ffffff45,
+    inset 0 0 0 24px #143e9f21,
+    0 5px 14px #245bce30;
+}
+.rt-Button:not(.rt-variant-solid) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent-11);
+  transition:
+    color 150ms,
+    transform 150ms;
+}
+.rt-Button:not(.rt-variant-solid):disabled {
+  color: var(--gray-9);
+}
+.rt-Button:not(.rt-variant-solid):hover:not(:disabled) {
+  color: var(--accent-12);
+  background: transparent;
+  box-shadow: none;
+}
+label:has(.rt-CheckboxRoot:not(:disabled)) {
+  cursor: pointer;
+  transition: color 150ms;
+}
+label:has(.rt-CheckboxRoot:not(:disabled)):hover {
+  color: var(--blue);
+}
+label:hover .rt-CheckboxRoot[data-state="unchecked"]:not(:disabled) {
+  box-shadow: inset 0 0 0 1px #5486d9;
 }
 .rt-TextFieldRoot,
 .rt-TextAreaRoot,
+.rt-SelectTrigger,
 .form-select {
   transition:
     box-shadow 160ms,
     background-color 160ms;
 }
-.rt-TextFieldRoot:focus-within,
-.rt-TextAreaRoot:focus-within {
-  box-shadow: 0 0 0 2px #4d4d4d30;
+:is(.rt-TextFieldRoot, .rt-TextAreaRoot, .rt-SelectTrigger).rt-variant-surface {
+  background: linear-gradient(180deg, #f7faff, #fcfdff);
+  color: var(--ink);
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 1px #d5e1f2,
+    inset 0 2px 4px #234e8806;
 }
-.rt-DialogContent {
-  background: var(--color-panel-solid);
+:is(.rt-TextFieldRoot, .rt-TextAreaRoot, .rt-SelectTrigger).rt-variant-surface:hover {
+  box-shadow: inset 0 0 0 1px #abc4ec;
 }
-@media (prefers-reduced-motion: reduce) {
-  .app-button,
-  .rt-TextFieldRoot,
-  .rt-TextAreaRoot,
-  .form-select {
-    transition: none;
-  }
+:is(.rt-TextFieldRoot, .rt-TextAreaRoot, .rt-SelectTrigger).rt-variant-surface:is(
+    :focus-within,
+    [data-state="open"]
+  ) {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px #5086e3,
+    0 0 0 3px #3977eb17;
 }
-.app-sidebar .app-logout.rt-Button {
-  margin-top: auto;
-  justify-content: flex-start;
+.rt-CheckboxRoot.rt-variant-surface:where([data-state="unchecked"]) {
+  box-shadow: inset 0 0 0 1px #bccde6;
+  background: #f7faff;
+}
+.rt-DialogContent,
+.rt-AlertDialogContent {
+  background: linear-gradient(165deg, #f3f8ff, white 135px);
+  box-shadow:
+    0 24px 80px #142f6226,
+    0 4px 16px #132f6014;
 }
 .form-select {
   width: 100%;
@@ -56,12 +116,11 @@
   background-position: right 10px center;
   background-repeat: no-repeat;
   cursor: pointer;
-  height: var(--space-6);
-  min-height: 32px;
+  height: var(--control-height);
   color: var(--gray-12);
-  border: 1px solid var(--gray-7);
-  border-radius: var(--radius-2);
-  background-color: var(--color-surface);
+  border: 1px solid #d5e1f2;
+  border-radius: 8px;
+  background-color: #f9fbff;
   padding-inline: var(--space-3) 32px;
   font-size: var(--font-size-2);
 }
@@ -141,32 +200,72 @@
 }
 
 .radix-themes :where(input, textarea, select, button) {
-  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: var(--default-font-family);
 }
-.radix-themes .rt-TextFieldRoot {
+.radix-themes :is(.rt-TextFieldRoot, .rt-SelectTrigger.rt-variant-surface) {
   min-height: var(--control-height);
-  background: #ffffff;
-  border-radius: 8px;
 }
-.radix-themes .rt-TextAreaRoot {
-  background: #ffffff;
-  border-radius: 8px;
+.radix-themes :is(.rt-TextFieldRoot, .rt-SelectTrigger.rt-variant-surface).rt-r-size-1 {
+  min-height: 32px;
 }
-.radix-themes .form-select {
-  height: var(--control-height);
-  background-color: #ffffff;
-  border-radius: 8px;
-}
-.date-field-input {
-  font-variant-numeric: tabular-nums;
-}
-.date-picker-trigger.rt-IconButton:hover {
-  background: var(--accent-3);
-}
-
-@media (forced-colors: active) {
-  .form-select {
-    appearance: auto;
+@supports (appearance: base-select) {
+  .radix-themes select:not([multiple]),
+  .radix-themes select::picker(select) {
+    appearance: base-select;
     background-image: none;
+  }
+  .radix-themes select::picker(select) {
+    margin-block: 5px;
+    padding: 6px;
+    border: 1px solid #dce6f5;
+    background: white;
+    color: #243e65;
+    border-radius: 14px;
+    box-shadow:
+      0 14px 42px #15366b25,
+      0 2px 6px #1232670d;
+    max-height: min(350px, 48vh);
+    min-width: 160px;
+    font: inherit;
+    font-size: 14px;
+  }
+  .radix-themes select option {
+    padding: 10px 12px;
+    gap: 8px;
+    line-height: 1.45;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .radix-themes select option:hover,
+  .radix-themes select option:focus-visible {
+    background: #f1f6fe;
+    outline: none;
+  }
+  .radix-themes select option:checked {
+    background: #e7f1ff;
+    color: #1958c1;
+    font-weight: 600;
+  }
+  .radix-themes select option::checkmark {
+    order: 1;
+    margin-left: auto;
+  }
+  .radix-themes select.form-select {
+    padding-inline-end: 11px;
+  }
+  .radix-themes select::picker-icon {
+    color: #6084b9;
+    font-size: 12px;
+    transition: rotate 0.15s;
+  }
+  .radix-themes select:open::picker-icon {
+    rotate: 180deg;
+  }
+  .radix-themes select:not([multiple]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    cursor: pointer;
   }
 }

@@ -32,23 +32,32 @@ const chartTheme = {
 export function EChart({ option, height = 280 }: { option: object; height?: number }) {
   const container = useRef<HTMLDivElement>(null);
 
+  const instance = useRef<echarts.ECharts | null>(null);
   useEffect(() => {
     if (!container.current) return;
     const chart = echarts.init(container.current, chartTheme);
-    chart.setOption(
-      {
-        animationDuration: 450,
-        ...option,
-        animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-      } as EChartsCoreOption,
-      { notMerge: true },
-    );
+    instance.current = chart;
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(container.current);
     return () => {
       observer.disconnect();
+      instance.current = null;
       chart.dispose();
     };
+  }, []);
+
+  useEffect(() => {
+    const chart = instance.current;
+    if (!chart) return;
+    chart.setOption(
+      {
+        animationDuration: 260,
+        animationDurationUpdate: 260,
+        ...option,
+        animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      } as EChartsCoreOption,
+      { replaceMerge: ["series", "xAxis", "yAxis", "tooltip", "grid"] },
+    );
   }, [option]);
 
   return <div ref={container} style={{ height }} />;

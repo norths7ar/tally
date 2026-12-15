@@ -2,27 +2,25 @@ import { Brand } from "@/components/brand";
 import "@/components/app-shell.css";
 import {
   BarChart3,
-  BookOpen,
+  Wallet,
   Briefcase,
   FileSearch,
   UserRound,
-  CheckSquare2,
-  LogOut,
-  PencilLine,
+  Inbox,
+  SquarePen,
   Settings,
   Utensils,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCaptureSync } from "@/features/pending/use-capture-sync";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const navigation = [
-  { to: "/record", label: "随手记", icon: PencilLine },
-  { to: "/pending", label: "待处理", icon: CheckSquare2 },
-  { to: "/ledger", label: "账目", icon: BookOpen },
+  { to: "/record", label: "随手记", icon: SquarePen },
+  { to: "/pending", label: "待处理", icon: Inbox },
+  { to: "/ledger", label: "账目", icon: Wallet },
   { to: "/analysis", label: "开销分析", icon: BarChart3 },
   { to: "/diet", label: "饮食记录", icon: Utensils },
   { to: "/jobs/evaluate", label: "评估 JD", icon: FileSearch },
@@ -33,10 +31,10 @@ const navigation = [
 
 type AppShellProps = {
   children: ReactNode;
-  onLogout: () => void;
 };
 
-export function AppShell({ children, onLogout }: AppShellProps) {
+export function AppShell({ children }: AppShellProps) {
+  const { pathname } = useLocation();
   const pendingCount = useCaptureSync();
   return (
     <div className="app-shell">
@@ -48,22 +46,15 @@ export function AppShell({ children, onLogout }: AppShellProps) {
               key={to}
               to={to}
               label={label}
-              icon={<Icon size={17} />}
+              icon={<Icon size={20} />}
               count={to === "/pending" ? pendingCount : 0}
             />
           ))}
         </nav>
-        <Button className="app-logout" variant="ghost" onClick={onLogout}>
-          <LogOut size={16} />
-          退出登录
-        </Button>
       </aside>
       <div className="app-main">
         <header className="app-mobile-header">
           <Brand />
-          <Button size="sm" variant="ghost" onClick={onLogout}>
-            退出
-          </Button>
         </header>
         <nav aria-label="页面导航" className="app-mobile-navigation">
           {navigation.map(({ to, label }) => (
@@ -84,7 +75,12 @@ export function AppShell({ children, onLogout }: AppShellProps) {
             </NavLink>
           ))}
         </nav>
-        <main className="app-content">{children}</main>
+        <main
+          key={pathname.split("/")[1]}
+          className={cn("app-content", pathname.startsWith("/jobs/") && "app-content-wide")}
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

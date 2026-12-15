@@ -1,13 +1,13 @@
 .shiji-brand {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 0.42em;
-  color: #27221f;
-  font: 700 26px/1.2 var(--heading-font);
-  letter-spacing: 0.08em;
+  gap: 12px;
+  font-size: 27px;
+  letter-spacing: 2px;
+  font-weight: 700;
+  color: var(--ink);
 }
-
 .shiji-brand img {
-  width: 1.38em;
-  height: 1.38em;
+  width: 39px;
+  height: 39px;
 }

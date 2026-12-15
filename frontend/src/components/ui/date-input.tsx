@@ -37,8 +37,9 @@ export function DateInput({
   readOnly,
   placeholder = "选择日期",
   resetKey,
+  allowPartial = false,
   ...props
-}: ComponentProps<typeof TextField.Root> & { resetKey?: string | number }) {
+}: ComponentProps<typeof TextField.Root> & { resetKey?: string | number; allowPartial?: boolean }) {
   const controlled = value === undefined ? undefined : String(value);
   const [previousValue, setPreviousValue] = useState(controlled);
   const [previousResetKey, setPreviousResetKey] = useState(resetKey);
@@ -89,7 +90,7 @@ export function DateInput({
           setDraft(next);
           setBlurred(false);
           event.target.setCustomValidity(dateError(next, min, max));
-          if (!dateError(next, min, max)) onChange?.(event);
+          if (allowPartial || !dateError(next, min, max)) onChange?.(event);
         }}
         onBlur={(event) => {
           setBlurred(true);

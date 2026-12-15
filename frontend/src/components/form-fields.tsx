@@ -1,3 +1,4 @@
+import { Text } from "@radix-ui/themes";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -7,17 +8,33 @@ export const textareaClass = "form-textarea";
 
 export function Field({
   label,
+  hint,
+  error,
   className,
   children,
 }: {
   label: string;
+  hint?: string;
+  error?: string;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <label className={cn("form-field", className)}>
-      <span>{label}</span>
+      <Text size="2" weight="medium">
+        {label}
+      </Text>
       {children}
+      {hint && (
+        <Text size="1" weight="regular" color="gray">
+          {hint}
+        </Text>
+      )}
+      {error && (
+        <Text size="1" color="red" role="alert">
+          {error}
+        </Text>
+      )}
     </label>
   );
 }

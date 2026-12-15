@@ -48,19 +48,3 @@ body {
   outline: 2px solid var(--focus-8);
   outline-offset: 2px;
 }
-.app-content {
-  width: 100%;
-  max-width: var(--app-content-width);
-  margin-inline: auto;
-  padding: 44px 44px 64px;
-}
-@media (max-width: 1023px) {
-  .app-content {
-    padding: 24px;
-  }
-}
-@media (max-width: 639px) {
-  .app-content {
-    padding: 20px 16px;
-  }
-}

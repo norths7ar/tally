@@ -2,8 +2,7 @@ import "@/components/record-actions.css";
 import { Pencil, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@radix-ui/themes";
+import { Button, Checkbox } from "@radix-ui/themes";
 
 export function RecordActions({
   count,
@@ -25,14 +24,14 @@ export function RecordActions({
     <div className="record-actions">
       <div className="record-actions-row">
         <strong className="record-actions-count">已选择 {count} 条</strong>
-        <Button variant="ghost" disabled={busy} onClick={onClear}>
+        <Button type="button" variant="ghost" disabled={busy} onClick={onClear}>
           取消选择
         </Button>
-        <Button variant="outline" disabled={busy} onClick={onEdit}>
+        <Button type="button" variant="surface" disabled={busy} onClick={onEdit}>
           <Pencil size={15} />
           {count > 1 ? "批量编辑" : "编辑"}
         </Button>
-        <Button variant="danger" disabled={busy} onClick={onDelete}>
+        <Button type="button" color="red" disabled={busy} onClick={onDelete}>
           <Trash2 size={15} />
           {busy ? "处理中…" : count > 1 ? "批量删除" : "删除"}
         </Button>

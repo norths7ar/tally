@@ -4,3 +4,4 @@
 **/.tmp/**
 src/api/schema.d.ts
 pnpm-lock.yaml
+src/assets/misans/

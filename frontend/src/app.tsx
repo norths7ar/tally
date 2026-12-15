@@ -1,11 +1,8 @@
 import "@/styles/app.css";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
-import { api, ApiError } from "@/api/client";
 import { AppShell } from "@/components/app-shell";
-import { LoginPage } from "@/features/auth/login-page";
 
 const LedgerPage = lazy(() =>
   import("@/features/ledger/ledger-page").then((module) => ({
@@ -38,33 +35,8 @@ const SettingsPage = lazy(() =>
 );
 
 export function App() {
-  const queryClient = useQueryClient();
-  const currentUser = useQuery({
-    queryKey: ["auth", "me"],
-    queryFn: api.currentUser,
-    retry: false,
-  });
-
-  if (currentUser.isPending) {
-    return <div className="app-loading">正在载入…</div>;
-  }
-  if (currentUser.error instanceof ApiError && currentUser.error.status === 401) {
-    return (
-      <LoginPage onSuccess={() => queryClient.invalidateQueries({ queryKey: ["auth", "me"] })} />
-    );
-  }
-  if (currentUser.isError) {
-    return <div className="app-error">{currentUser.error.message}</div>;
-  }
-
-  const logout = async () => {
-    await api.logout();
-    queryClient.clear();
-    window.location.assign("/");
-  };
-
   return (
-    <AppShell onLogout={logout}>
+    <AppShell>
       <Suspense fallback={<p className="muted-text">正在载入页面…</p>}>
         <Routes>
           <Route path="/record" element={<RecordPage />} />

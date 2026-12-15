@@ -1,177 +1,186 @@
 .app-shell {
-  min-height: 100vh;
-  background: var(--app-paper);
-  color: var(--gray-12);
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse at 80% -10%, #e1edff, transparent 54%),
+    linear-gradient(126deg, #f6f9fe, #eff5fd 56%, #f8faff);
+  background-attachment: fixed;
 }
-
 .app-sidebar {
   position: fixed;
-  inset-block: 0rem;
-  left: 0rem;
-  display: none;
+  inset: 0 auto 0 0;
   width: var(--app-sidebar-width);
-  border-right: 1px solid #dcdcdc;
-  background: #efefef;
-  padding: 32px 18px 24px;
+  background: white;
+  box-shadow:
+    1px 0 #2444700c,
+    9px 0 36px #253f7305;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  overflow: auto;
+  z-index: 3;
 }
-
-@media (min-width: 768px) {
-  .app-sidebar {
-    display: flex;
-    flex-direction: column;
-  }
-}
-
 .app-sidebar .shiji-brand {
-  margin: 0 var(--space-2) 36px;
+  margin: 36px 30px 40px;
 }
-
-.app-mobile-header .shiji-brand {
-  font-size: 20px;
-}
-
-.navigation-section {
-  padding: 18px 12px 8px;
-  color: #7d7d7d;
-  font-size: 10px;
-  letter-spacing: 0.18em;
-}
-
 .app-navigation {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 4px;
+  padding: 0 18px;
   flex: 1;
-  min-height: 0;
-  overflow-y: auto;
 }
-.app-navigation > a[href="/settings"] {
-  margin-top: auto;
-}
-.app-logout {
-  flex-shrink: 0;
-}
-
-.app-logout {
-  margin-top: auto;
-  justify-content: flex-start;
-}
-
-@media (min-width: 768px) {
-  .app-main {
-    padding-left: var(--app-sidebar-width);
-  }
-}
-
-.app-mobile-header {
-  display: flex;
-  height: 3.5rem;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--gray-5);
-  background-color: var(--color-panel-solid);
-  padding-inline: var(--space-4);
-}
-
-@media (min-width: 768px) {
-  .app-mobile-header {
-    display: none;
-  }
-}
-
-.app-mobile-navigation {
-  display: flex;
-  gap: var(--space-1);
-  overflow-x: auto;
-  border-bottom: 1px solid var(--gray-5);
-  background-color: var(--color-panel-solid);
-  padding: var(--space-2);
-}
-
-@media (min-width: 768px) {
-  .app-mobile-navigation {
-    display: none;
-  }
-}
-
-.app-mobile-link {
-  flex-shrink: 0;
-  border-radius: var(--radius-2);
-  padding-inline: var(--space-3);
-  padding-block: var(--space-2);
-  font-size: var(--font-size-2, 0.875rem);
-  line-height: 1.25rem;
-}
-
-.navigation-selected {
-  background: var(--brand-ink);
-  color: #ffffff;
-  box-shadow: 0 4px 10px #4d4d4d1a;
-  font-weight: 600;
-}
-
-.navigation-label {
-  color: var(--gray-11);
-}
-
 .app-navigation-link {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  font-size: 16px;
+  padding: 0 17px;
+  gap: 15px;
+  min-height: 46px;
+  color: #354967;
   border-radius: 10px;
-  padding-inline: var(--space-3);
-  padding-block: 11px;
-  font-size: var(--font-size-2, 0.875rem);
-  line-height: 1.25rem;
   transition:
-    color 0.15s,
-    background-color 0.15s,
-    border-color 0.15s;
+    background-color 0.17s,
+    box-shadow 0.18s,
+    color 0.18s;
 }
-
-.navigation-idle {
-  color: var(--gray-11);
-}
-
-.navigation-idle:hover {
-  background-color: #e4e4e4;
-  color: var(--brand-ink);
-}
-
 .app-navigation-link svg {
-  transition: transform 180ms ease;
+  color: #60779a;
 }
-.app-navigation-link:hover svg {
-  transform: translateX(2px);
+.app-navigation-link:hover {
+  background: #edf4ff;
+  color: var(--blue);
 }
+.app-navigation-link:nth-child(3),
+.app-navigation-link:nth-child(6) {
+  margin-top: 33px;
+  position: relative;
+}
+.app-navigation-link:nth-child(3)::before,
+.app-navigation-link:nth-child(6)::before {
+  content: "";
+  position: absolute;
+  top: -19px;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: #e8edf6;
+}
+.app-navigation .navigation-selected {
+  background: linear-gradient(115deg, #2e70eb, #2257c6);
+  color: white;
+  font-weight: 700;
+  box-shadow: 0 6px 15px #2256c927;
+}
+.navigation-selected svg,
+.app-navigation-link:last-child svg {
+  color: inherit;
+}
+.navigation-count {
+  margin-left: auto;
+  color: var(--blue);
+  font: 600 13px/22px "Segoe UI";
+  min-width: 23px;
+  padding: 0 4px;
+  background: #eaf1ff;
+  border-radius: 7px;
+  text-align: center;
+}
+.app-navigation::after {
+  content: "";
+  order: 1;
+  flex: 1;
+  min-height: 118px;
+  margin: 0 -18px -66px;
+  background:
+    linear-gradient(transparent 68%, #0e3054b8),
+    url("../assets/landscape.png") center bottom/100% 100% no-repeat;
+  mask-image: linear-gradient(transparent, #000 24%);
+  z-index: -1;
+}
+.app-navigation-link:last-child {
+  order: 2;
+  margin-bottom: 16px;
+  color: white;
+  font-weight: 600;
+  text-shadow: 0 1px 5px #12284c;
+}
+.app-navigation-link:last-child:is(:hover, .navigation-selected) {
+  background: #ffffff28;
+}
+.app-main {
+  margin-left: var(--app-sidebar-width);
+  padding: clamp(36px, 6vh, 80px) 6vw 68px;
+}
+.app-content {
+  max-width: var(--app-content-width);
+  margin-inline: auto;
+  animation: arrive 0.22s ease-out;
+}
+.app-content-wide {
+  max-width: 1390px;
+}
+.app-mobile-navigation,
 .app-mobile-header {
-  color: var(--brand-ink);
+  display: none;
 }
-.app-mobile-navigation {
-  scrollbar-width: thin;
-}
-@media (prefers-reduced-motion: reduce) {
-  .app-navigation-link svg {
-    transition: none;
+@media (max-height: 780px) {
+  .app-sidebar .shiji-brand {
+    margin-block: 22px;
+  }
+  .app-navigation::after {
+    margin-bottom: -60px;
+  }
+  .app-navigation-link {
+    min-height: 40px;
   }
 }
-
-.navigation-count {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  min-width: 20px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  background: var(--gray-5);
-  color: var(--gray-12);
-  margin-left: auto;
+@media (max-width: 1100px) {
+  .app-main {
+    padding: 32px 3vw 48px;
+  }
 }
-.navigation-selected .navigation-count {
-  background: var(--gray-7);
-}
-.app-mobile-link .navigation-count {
-  margin-left: 4px;
+@media (max-width: 860px) {
+  .app-sidebar {
+    display: none;
+  }
+  .app-main {
+    margin: 0;
+    padding: 0;
+  }
+  .app-mobile-header,
+  .app-mobile-navigation {
+    display: flex;
+    background: white;
+    padding: 14px 16px;
+  }
+  .app-mobile-header .shiji-brand {
+    font-size: 21px;
+  }
+  .app-mobile-header img {
+    width: 30px;
+    height: 30px;
+  }
+  .app-mobile-navigation {
+    overflow: auto;
+    gap: 6px;
+    padding-block: 0 12px;
+    position: sticky;
+    top: 0;
+    z-index: 4;
+  }
+  .app-mobile-link {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 12px;
+    white-space: nowrap;
+    border-radius: 9px;
+  }
+  .app-mobile-link.navigation-selected {
+    background: var(--blue);
+    color: white;
+  }
+  .app-content {
+    padding: 22px 16px;
+  }
 }
