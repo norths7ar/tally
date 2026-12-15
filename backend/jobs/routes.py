@@ -1,4 +1,4 @@
-"""Authenticated job search API."""
+"""Job search, profile, and analysis API."""
 
 from collections.abc import AsyncIterator, Iterator
 from contextlib import aclosing, contextmanager
