@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import StreamingResponse
 from starlette.types import Receive, Scope, Send
 
-from backend.jobs import docx, store, workflow
+from backend.jobs import store, workflow
 from backend.jobs.models import (
     AnalysisRequest,
     BrowserVisitCreate,
@@ -33,6 +33,7 @@ from backend.jobs.models import (
     QuestionStreamEvent,
 )
 from backend.llm import LLMError
+lazy from backend.jobs import docx
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 

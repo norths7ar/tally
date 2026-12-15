@@ -29,10 +29,10 @@
 
 ## 本地运行
 
-日常运行环境为 Windows，使用 Python 3.14、uv、Node.js 24+ 和 pnpm。在项目根目录准备环境：
+在 Windows 上准备 uv 0.13.14 及以上、Node.js 24+ 和 pnpm。项目使用常规版 CPython 3.15.2，uv 会按锁文件安装后端依赖。在拾记项目根目录运行：
 
 ```powershell
-uv sync
+uv sync --locked
 pnpm --dir frontend install --frozen-lockfile
 pnpm --dir frontend build
 uv run python -m service start

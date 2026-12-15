@@ -14,7 +14,6 @@ from uuid import uuid4
 from backend.db import connect, hash_payload
 from backend.jobs import matching
 from backend.jobs.analysis_input import analysis_input, input_fingerprint
-from backend.jobs.docx import clean_filename
 from backend.jobs.models import (
     Analysis,
     BrowserRelatedJob,
@@ -38,6 +37,7 @@ from backend.jobs.models import (
     UnfinishedQuestion,
 )
 from backend.paths import jobs_database_path
+lazy from backend.jobs.docx import clean_filename
 
 _CLAIM_GRACE = 300  # Normal requests finish sooner; this also bounds crash recovery.
 _INTERRUPTED = "请求中断，已保留原文，可以重试"

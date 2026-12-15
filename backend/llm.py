@@ -10,7 +10,7 @@ from types import TracebackType
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
-import httpx
+lazy import httpx
 
 ReasoningEffort = Literal["default", "none", "minimal", "low", "medium", "high", "xhigh"]
 LLMInvoke = Callable[[str, str], dict]

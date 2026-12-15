@@ -1,7 +1,7 @@
 """Editable application settings, independent from historical business records."""
 
-import httpx
 from fastapi import APIRouter, HTTPException, Response
+lazy import httpx
 
 from backend.llm import LLMClient, LLMError, auth_headers
 from backend.settings.models import (
