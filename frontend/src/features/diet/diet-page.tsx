@@ -1,11 +1,18 @@
+import { keys } from "@/api/query-keys";
+import { Button } from "@radix-ui/themes";
+import { today as localToday } from "@/lib/date";
+import { date, dateLabel, shift, weekday, type DateRange } from "./calendar";
+import { DietCalendar, DietRangePicker } from "./diet-calendar";
+import { DietTimeline } from "./diet-timeline";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download } from "lucide-react";
+import { ArrowUpRight, Download, Utensils } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, type Meal, type MealUpdate } from "@/api/client";
 import { invalidateMeals } from "@/api/invalidate";
+import { Feedback } from "@/components/form-fields";
 import { RecordActions } from "@/components/record-actions";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@radix-ui/themes";
+
 import {
   Dialog,
   DialogContent,
@@ -13,43 +20,63 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { useRecordSelection } from "@/lib/use-record-selection";
-import { cn } from "@/lib/utils";
-import { Feedback, Field } from "@/components/form-fields";
-import { exportMeals, foodLabel } from "./utils";
-import { MealEditor } from "./meal-editor";
+
 import { BulkMealEditor } from "./bulk-editor";
+import { MealEditor } from "./meal-editor";
+import { exportMeals } from "./utils";
 import "./diet-page.css";
 
+const pageSize = 50;
 export function DietPage() {
   const queryClient = useQueryClient();
-  const meals = useQuery({ queryKey: ["diet", "meals"], queryFn: api.meals });
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const meals = useQuery({ queryKey: keys.meals, queryFn: api.meals });
+  const today = localToday();
+  const [day, setDay] = useState(today);
+  const [weekEnd, setWeekEnd] = useState(today);
+  const [range, setRange] = useState<DateRange | null>(null);
+
   const [page, setPage] = useState(0);
-  const { rowSelection, setRowSelection, selectedIds, rowEvents } = useRecordSelection();
+  const [choosing, setChoosing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const selection = useRecordSelection();
+  const { setRowSelection, selectedIds } = selection;
   const [editing, setEditing] = useState<Meal | null>(null);
   const [bulkEditing, setBulkEditing] = useState(false);
-  const invalidRange = Boolean(startDate && endDate && startDate > endDate);
   const filtered = useMemo(
     () =>
-      (meals.data ?? []).filter(
-        (meal) =>
-          !invalidRange &&
-          (!startDate || meal.date >= startDate) &&
-          (!endDate || meal.date <= endDate),
-      ),
-    [meals.data, startDate, endDate, invalidRange],
+      (meals.data ?? [])
+        .filter((meal) =>
+          range
+            ? (!range.start || meal.date >= range.start) && (!range.end || meal.date <= range.end)
+            : meal.date === day,
+        )
+        .sort(
+          (a, b) =>
+            b.date.localeCompare(a.date) ||
+            (a.time || "24:00").localeCompare(b.time || "24:00") ||
+            a.id - b.id,
+        ),
+    [meals.data, range, day],
   );
-  const pageCount = Math.max(1, Math.ceil(filtered.length / 50));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
-  const visible = filtered.slice(currentPage * 50, (currentPage + 1) * 50);
+  const visible = filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  const label = range
+    ? range.start && range.end
+      ? dateLabel(range.start, today) + " – " + dateLabel(range.end, today)
+      : range.start
+        ? dateLabel(range.start, today) + "起"
+        : range.end
+          ? "截至 " + dateLabel(range.end, today)
+          : "全部日期"
+    : dateLabel(day, today);
   const selected = (meals.data ?? []).filter((meal) => selectedIds.includes(meal.id));
   const refresh = () => {
     void invalidateMeals(queryClient);
     setEditing(null);
     setBulkEditing(false);
+    setConfirmDelete(false);
     setRowSelection({});
   };
   const update = useMutation({
@@ -61,66 +88,108 @@ export function DietPage() {
     mutationFn: api.deleteMeals,
     onSuccess: refresh,
   });
-  const deleteSelected = () => {
-    if (selectedIds.length && window.confirm(`确定删除选中的 ${selectedIds.length} 条饮食记录吗？`))
-      deletion.mutate(selectedIds);
-  };
   const openEditor = (meal: Meal) => {
     update.reset();
     setEditing(meal);
   };
-  const selectDate = (value: string, setter: (value: string) => void) => {
-    setter(value);
+  function clearSelection() {
     setPage(0);
+    setChoosing(false);
     setRowSelection({});
-  };
+  }
+  function pickDay(next: string) {
+    setDay(next);
+    setRange(null);
+    clearSelection();
+  }
   return (
     <section className="page-stack diet-page">
       <header className="page-heading">
-        <div>
-          <h1 className="page-title">饮食</h1>
+        <h1 className="page-title">饮食记录</h1>
+        <div className="food-tools">
+          <DietRangePicker
+            range={range}
+            weekEnd={weekEnd}
+            onApply={(next) => {
+              setRange(next);
+              clearSelection();
+            }}
+          />{" "}
+          <Button
+            type="button"
+            variant="surface"
+            onClick={() => exportMeals(filtered)}
+            disabled={!filtered.length}
+          >
+            <Download size={15} /> 导出
+          </Button>
         </div>
-
-        <Button variant="outline" onClick={() => exportMeals(filtered)} disabled={!filtered.length}>
-          <Download size={16} />
-          导出当前结果
-        </Button>
       </header>
-      <div className="diet-filters">
-        <Field label="开始日期">
-          <Input
-            type="date"
-            value={startDate}
-            max={endDate || undefined}
-            onChange={(event) => selectDate(event.target.value, setStartDate)}
-          />
-        </Field>
-        <Field label="结束日期">
-          <Input
-            type="date"
-            value={endDate}
-            min={startDate || undefined}
-            onChange={(event) => selectDate(event.target.value, setEndDate)}
-          />
-        </Field>
-        {invalidRange && (
-          <p role="alert" className="filter-error">
-            开始日期不能晚于结束日期。
-          </p>
+      <DietCalendar
+        meals={meals.data}
+        day={range ? null : day}
+        weekEnd={weekEnd}
+        today={today}
+        onPick={(next, end) => {
+          setWeekEnd(end);
+          pickDay(next);
+        }}
+      />{" "}
+      <div className="food-heading">
+        <div>
+          <h2>{label}</h2>
+          <small>
+            {!range &&
+              (day === today
+                ? "今天 · "
+                : day === shift(today, -1)
+                  ? "昨天 · "
+                  : weekday.format(date(day)) + " · ")}
+            {filtered.length} 条记录
+          </small>
+        </div>
+        {range && (
+          <Button type="button" size="1" variant="surface" onClick={() => pickDay(day)}>
+            返回日历
+          </Button>
+        )}
+        {filtered.length > 0 && (
+          <Button
+            type="button"
+            size="1"
+            variant="surface"
+            aria-pressed={choosing}
+            onClick={() => {
+              setChoosing(!choosing);
+              if (choosing) setRowSelection({});
+            }}
+          >
+            {choosing ? "完成选择" : "批量选择"}
+          </Button>
         )}
       </div>
       {meals.isPending ? (
-        <p className="muted-text">正在读取…</p>
+        <p className="muted-text" role="status">
+          正在读取…
+        </p>
       ) : meals.isError ? (
         <Feedback error={meals.error} />
-      ) : (
-        <div className="table-panel">
-          <div className="table-toolbar">
-            <span>共 {filtered.length} 条</span>
+      ) : visible.length ? (
+        <>
+          <DietTimeline
+            visible={visible}
+            today={today}
+            range={Boolean(range)}
+            choosing={choosing}
+            selection={selection}
+            openEditor={openEditor}
+          />{" "}
+          {pageCount > 1 && (
             <div className="pagination-controls">
               <Button
-                variant="outline"
-                size="sm"
+                type="button"
+                variant="surface"
+                size="1"
                 disabled={!currentPage}
                 onClick={() => setPage(currentPage - 1)}
               >
@@ -130,122 +199,81 @@ export function DietPage() {
                 第 {currentPage + 1} / {pageCount} 页
               </span>
               <Button
-                variant="outline"
-                size="sm"
+                type="button"
+                variant="surface"
+                size="1"
                 disabled={currentPage + 1 >= pageCount}
                 onClick={() => setPage(currentPage + 1)}
               >
                 下一页
               </Button>
             </div>
-          </div>
-          <div className="table-scroll">
-            <table className="diet-table">
-              <thead className="data-table-heading">
-                <tr>
-                  <th className="diet-selection-cell">
-                    <Checkbox
-                      aria-label="选择当前页"
-                      disabled={!visible.length}
-                      checked={
-                        visible.length > 0 &&
-                        (visible.every((meal) => rowSelection[meal.id]) ||
-                          (visible.some((meal) => rowSelection[meal.id]) && "indeterminate"))
-                      }
-                      onCheckedChange={(checked) =>
-                        setRowSelection((current) => {
-                          const next = { ...current };
-                          visible.forEach((meal) => {
-                            if (checked) next[meal.id] = true;
-                            else delete next[meal.id];
-                          });
-                          return next;
-                        })
-                      }
-                    />
-                  </th>
-                  <th className="data-cell">日期</th>
-                  <th className="data-cell">时间</th>
-                  <th className="data-cell">餐顿</th>
-                  <th className="data-cell">食物</th>
-                  <th className="diet-foods-cell">备注</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((meal) => (
-                  <tr
-                    key={meal.id}
-                    aria-selected={Boolean(rowSelection[meal.id])}
-                    {...rowEvents(meal.id, () => openEditor(meal))}
-                    className={cn(
-                      "selectable-row",
-                      rowSelection[meal.id] ? "row-selected" : "row-interactive",
-                    )}
-                  >
-                    <td className="data-cell">
-                      <Checkbox
-                        aria-label={`选择记录 ${meal.id}`}
-                        checked={Boolean(rowSelection[meal.id])}
-                        onCheckedChange={(checked) =>
-                          setRowSelection((current) => ({
-                            ...current,
-                            [meal.id]: Boolean(checked),
-                          }))
-                        }
-                      />
-                    </td>
-                    <td className="diet-date-cell">{meal.date}</td>
-                    <td className="diet-time-cell">{meal.time || "—"}</td>
-                    <td className="diet-time-cell">{meal.meal_type || "—"}</td>
-                    <td className="data-cell">
-                      {meal.foods.map(foodLabel).join("、") || meal.description}
-                    </td>
-                    <td className="diet-note-cell">{meal.notes || ""}</td>
-                  </tr>
-                ))}
-                {!visible.length && (
-                  <tr>
-                    <td colSpan={6} className="table-empty">
-                      该范围内没有饮食记录。
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          )}
+        </>
+      ) : (
+        <div className="food-empty">
+          <Utensils size={20} />
+          <strong>这段时间还没有饮食记录</strong>
+          <Link to="/record">
+            前往随手记 <ArrowUpRight size={15} />
+          </Link>
         </div>
       )}
+      <Dialog
+        open={confirmDelete}
+        onOpenChange={(open) => {
+          if (!open && !deletion.isPending) setConfirmDelete(false);
+        }}
+      >
+        <DialogContent layout="center" busy={deletion.isPending}>
+          <DialogHeader>
+            <DialogTitle>删除选中的 {selectedIds.length} 条饮食记录？</DialogTitle>
+            <DialogDescription>删除后无法通过页面恢复。</DialogDescription>
+          </DialogHeader>
+          <Feedback error={deletion.error} />
+          <div className="food-dialog-actions">
+            <Button
+              type="button"
+              variant="surface"
+              disabled={deletion.isPending}
+              onClick={() => setConfirmDelete(false)}
+            >
+              取消
+            </Button>
+            <Button
+              type="button"
+              color="red"
+              disabled={deletion.isPending || !selectedIds.length}
+              onClick={() => deletion.mutate(selectedIds)}
+            >
+              删除记录
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <RecordActions
         count={selectedIds.length}
         busy={deletion.isPending}
         error={deletion.error}
         onEdit={() => (selected.length === 1 ? openEditor(selected[0]!) : setBulkEditing(true))}
-        onDelete={deleteSelected}
+        onDelete={() => {
+          if (selectedIds.length) {
+            deletion.reset();
+            setConfirmDelete(true);
+          }
+        }}
         onClear={() => setRowSelection({})}
       />
-      <Dialog
-        open={Boolean(editing)}
-        onOpenChange={(open) => {
-          if (!open && !update.isPending) setEditing(null);
-        }}
-      >
-        {editing && (
-          <DialogContent layout="center">
-            <DialogHeader>
-              <DialogTitle>编辑饮食记录</DialogTitle>
-              <DialogDescription>修改日期、食物与备注，保存后生效。</DialogDescription>
-            </DialogHeader>
-            <MealEditor
-              key={editing.id}
-              meal={editing}
-              saving={update.isPending}
-              error={update.error}
-              onSave={(payload) => update.mutate({ id: editing.id, payload })}
-              onClose={() => setEditing(null)}
-            />
-          </DialogContent>
-        )}
-      </Dialog>
+      {editing && (
+        <MealEditor
+          key={editing.id}
+          meal={editing}
+          saving={update.isPending}
+          error={update.error}
+          onSave={(payload) => update.mutate({ id: editing.id, payload })}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {bulkEditing && (
         <BulkMealEditor meals={selected} onClose={() => setBulkEditing(false)} onSaved={refresh} />
       )}

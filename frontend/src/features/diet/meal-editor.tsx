@@ -1,8 +1,16 @@
-import { TextArea } from "@radix-ui/themes";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { createEditorDismiss } from "@/components/editor-dismiss";
+import { Button, TextArea } from "@radix-ui/themes";
 import { useState, type FormEvent } from "react";
 import { type Meal, type MealUpdate } from "@/api/client";
 import { EditorFooter } from "@/components/record-actions";
-import { Button } from "@/components/ui/button";
+
 import { Input } from "@/components/ui/input";
 import { FoodFields } from "./food-fields";
 import { MealTypeInput } from "./meal-type-input";
@@ -21,14 +29,17 @@ export function MealEditor({
   onSave: (payload: MealUpdate) => void;
   onClose: () => void;
 }) {
-  const [form, setForm] = useState<MealUpdate & { foods: Meal["foods"] }>({
+  const initial = {
     date: meal.date,
     time: meal.time ?? "",
     meal_type: meal.meal_type,
     description: meal.description,
     notes: meal.notes,
     foods: meal.foods,
-  });
+  };
+  const [form, setForm] = useState<MealUpdate & { foods: Meal["foods"] }>(initial);
+  const dirty = JSON.stringify(initial) !== JSON.stringify(form);
+  const dismiss = createEditorDismiss(dirty, saving, onClose);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSave({
@@ -39,56 +50,70 @@ export function MealEditor({
     });
   };
   return (
-    <form className="form-stack" onSubmit={submit}>
-      <div className="paired-fields">
-        <Field label="日期">
-          <Input
-            type="date"
-            value={form.date}
-            onChange={(event) => setForm({ ...form, date: event.target.value })}
-          />
-        </Field>
-        <Field label="时间（可选）">
-          <Input
-            type="time"
-            value={form.time ?? ""}
-            onChange={(event) => setForm({ ...form, time: event.target.value })}
-          />
-        </Field>
-      </div>
-      <Field label="餐顿标签">
-        <MealTypeInput
-          value={form.meal_type ?? ""}
-          onChange={(event) => setForm({ ...form, meal_type: event.target.value || null })}
-        />
-      </Field>
-      <Field label="原始描述">
-        <TextArea
-          className={textareaClass}
-          value={form.description}
-          onChange={(event) => setForm({ ...form, description: event.target.value })}
-        />
-      </Field>
-      <div className="form-stack">
-        <span className="field-label">食物清单（可选）</span>
-        <FoodFields foods={form.foods} onChange={(foods) => setForm({ ...form, foods })} />
-      </div>
-      <Field label="备注">
-        <TextArea
-          className={textareaClass}
-          value={form.notes ?? ""}
-          onChange={(event) => setForm({ ...form, notes: event.target.value || null })}
-        />
-      </Field>
-      <Feedback error={error} />
-      <EditorFooter>
-        <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
-          取消
-        </Button>
-        <Button disabled={saving || !form.description.trim()}>
-          {saving ? "保存中…" : "保存修改"}
-        </Button>
-      </EditorFooter>
-    </form>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) dismiss();
+      }}
+    >
+      <DialogContent layout="center" dirty={dirty} busy={saving}>
+        <DialogHeader>
+          <DialogTitle>编辑饮食记录</DialogTitle>
+          <DialogDescription>修改日期、食物与备注，保存后生效。</DialogDescription>
+        </DialogHeader>
+        <form className="form-stack" onSubmit={submit}>
+          <div className="paired-fields">
+            <Field label="日期">
+              <Input
+                type="date"
+                allowPartial
+                value={form.date}
+                onChange={(event) => setForm({ ...form, date: event.target.value })}
+              />
+            </Field>
+            <Field label="时间（可选）">
+              <Input
+                type="time"
+                value={form.time ?? ""}
+                onChange={(event) => setForm({ ...form, time: event.target.value })}
+              />
+            </Field>
+          </div>
+          <Field label="餐顿标签">
+            <MealTypeInput
+              value={form.meal_type ?? ""}
+              onChange={(event) => setForm({ ...form, meal_type: event.target.value || null })}
+            />
+          </Field>
+          <Field label="原始描述">
+            <TextArea
+              className={textareaClass}
+              value={form.description}
+              onChange={(event) => setForm({ ...form, description: event.target.value })}
+            />
+          </Field>
+          <div className="form-stack">
+            <span className="field-label">食物清单（可选）</span>
+            <FoodFields foods={form.foods} onChange={(foods) => setForm({ ...form, foods })} />
+          </div>
+          <Field label="备注">
+            <TextArea
+              className={textareaClass}
+              value={form.notes ?? ""}
+              onChange={(event) => setForm({ ...form, notes: event.target.value || null })}
+            />
+          </Field>
+          <Feedback error={error} />
+          <EditorFooter>
+            <Button type="button" variant="surface" disabled={saving} onClick={dismiss}>
+              取消
+            </Button>
+            <Button type="submit" disabled={saving || !form.description.trim()}>
+              {saving ? "保存中…" : "保存修改"}
+            </Button>
+          </EditorFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

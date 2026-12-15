@@ -1,8 +1,10 @@
+import { Button } from "@radix-ui/themes";
+import { createEditorDismiss } from "@/components/editor-dismiss";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type Meal, type MealBulkChanges } from "@/api/client";
 import { BulkFieldToggle, EditorFooter } from "@/components/record-actions";
-import { Button } from "@/components/ui/button";
+
 import {
   Dialog,
   DialogContent,
@@ -43,14 +45,16 @@ export function BulkMealEditor({
       ),
     onSuccess: onSaved,
   });
+  const dirty = Object.keys(changes).length > 0 || Object.values(values).some(Boolean);
+  const dismiss = createEditorDismiss(dirty, update.isPending, onClose);
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !update.isPending) onClose();
+        if (!open) dismiss();
       }}
     >
-      <DialogContent layout="center">
+      <DialogContent layout="center" dirty={dirty} busy={update.isPending}>
         <DialogHeader>
           <DialogTitle>编辑 {meals.length} 条饮食记录</DialogTitle>
           <DialogDescription>仅修改勾选的字段；原始描述、食物清单保持不变。</DialogDescription>
@@ -96,10 +100,10 @@ export function BulkMealEditor({
           })}
           <Feedback error={update.error} />
           <EditorFooter>
-            <Button type="button" variant="outline" disabled={update.isPending} onClick={onClose}>
+            <Button type="button" variant="surface" disabled={update.isPending} onClick={dismiss}>
               取消
             </Button>
-            <Button disabled={update.isPending || !Object.keys(changes).length}>
+            <Button type="submit" disabled={update.isPending || !Object.keys(changes).length}>
               {update.isPending ? "保存中…" : `修改 ${meals.length} 条记录`}
             </Button>
           </EditorFooter>

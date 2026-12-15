@@ -1,3 +1,4 @@
+import { keys } from "@/api/query-keys";
 import { useQuery } from "@tanstack/react-query";
 import { useId, type ComponentProps } from "react";
 import { settingsApi } from "@/api/client";
@@ -6,7 +7,7 @@ import { Input } from "@/components/ui/input";
 export function MealTypeInput(props: ComponentProps<typeof Input>) {
   const listId = useId();
   const options = useQuery({
-    queryKey: ["settings"],
+    queryKey: keys.settings,
     queryFn: settingsApi.get,
     select: (settings) => settings.records.meal_types,
   });

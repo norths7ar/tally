@@ -1,85 +1,365 @@
-.diet-page .page-title {
-  font-size: 28px;
-  line-height: 36px;
+.diet-page .page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.food-tools {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.food-week {
+  padding: 17px 20px 20px;
+  background: linear-gradient(160deg, #fff 25%, #f2f7ff);
+  border: 1px solid #fff;
+  border-radius: 19px;
+  box-shadow: 0 12px 26px -18px #274d7b58;
+}
+.food-week-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 13px;
+  color: #233e61;
+  font-size: 14px;
+}
+.food-week-head > div {
+  display: flex;
+  gap: 5px;
+}
+.food-week-head button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  color: #567497;
+}
+.food-week-head button:hover:not(:disabled) {
+  background: #e8f1ff;
+}
+.food-week-head button svg {
+  width: 16px;
+  height: 16px;
+}
+.food-week-head button:disabled {
+  opacity: 0.34;
+}
+.food-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+.food-days button {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  min-height: 81px;
+  padding: 9px 3px;
+  background: #f2f6fc;
+  border: 1px solid #e7eff9;
+  border-radius: 12px;
+  color: #243f63;
+  transition:
+    background 0.18s,
+    box-shadow 0.18s,
+    transform 0.18s;
+}
+.food-days button:hover {
+  background: #e9f1fe;
+}
+.food-days small {
+  font-size: 12px;
+  color: #5b7698;
+}
+.food-days b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.food-days span {
+  height: 10px;
+  font-size: 7px;
+  letter-spacing: 0.28em;
+  color: #84a9d6;
+}
+.food-days button[aria-pressed="true"] {
+  color: #fff;
+  border-color: #2457b4;
+  background: linear-gradient(148deg, #306ede, #164ba9);
+  box-shadow: 0 5px 12px #2156be3a;
+  transform: translateY(-2px);
+}
+.food-days button[aria-pressed="true"] :is(small, span) {
+  color: #e4edff;
+}
+.food-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 2px 0;
+  flex-wrap: wrap;
+}
+.food-heading > div {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-right: auto;
+}
+.food-heading h2 {
+  font-size: 22px;
+  margin: 0;
+}
+.food-heading small {
+  color: #587493;
+  font-size: 14px;
+}
+.food-heading button[aria-pressed="true"] {
+  color: #194da7;
+  background: #e4eeff;
+}
+.food-journal {
+  display: grid;
+  gap: 13px;
+  margin-bottom: 10px;
+}
+.food-journal h3 {
+  margin: 7px 0 0;
+  color: #577395;
+  font-size: 15px;
+}
+.food-meal {
+  --meal-ink: #946017;
+  --meal-tint: #fff2d9;
+  position: relative;
+  display: grid;
+  grid-template-columns: 38px 67px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  isolation: isolate;
+}
+.food-meal::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 34px;
+  top: -14px;
+  bottom: -15px;
+  border-left: 1px solid #c9daee;
+}
+.food-meal:first-of-type::before {
+  top: 50%;
+}
+.food-meal:last-of-type::before {
+  bottom: 50%;
+}
+.food-meal.lunch {
+  --meal-ink: #39705c;
+  --meal-tint: #e2f3e9;
+}
+.food-meal.dinner {
+  --meal-ink: #434c98;
+  --meal-tint: #ecebff;
+}
+.food-meal.snack {
+  --meal-ink: #805255;
+  --meal-tint: #f9eceb;
+}
+.food-meal-mark {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--meal-ink);
+  background: var(--meal-tint);
+  border: 3px solid #fff;
+}
+.food-meal-mark svg {
+  width: 19px;
+  height: 19px;
+}
+.food-meal-time {
+  display: grid;
+  gap: 3px;
+}
+.food-meal-time strong {
+  color: #233c5c;
+  font-size: 15px;
+}
+.food-meal-time :is(time, small) {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #5d7795;
+}
+.food-meal-body {
+  position: relative;
+  min-height: 67px;
+  text-align: left;
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  padding: 14px 42px 14px 18px;
+  background: #fff;
+  border: 1px solid #edf2fa;
+  border-radius: 15px;
+  box-shadow: 0 9px 24px -17px #254a745c;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+}
+.food-meal-body:hover {
+  border-color: #b9cde8;
+  box-shadow: 0 10px 24px -15px #254a7480;
+}
+.food-dishes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.food-dishes b {
+  font-size: 15px;
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: 7px;
+  background: var(--meal-tint);
+  color: var(--meal-ink);
+  overflow-wrap: anywhere;
+}
+.food-meal-body small {
+  font-size: 13px;
+  color: #5d7490;
+}
+.food-edit {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 15px;
+  top: calc(50% - 9px);
+  color: #6a86a7;
+}
+.food-edit svg {
+  width: 15px;
+  height: 15px;
+}
+.food-meal input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #245cbd;
+}
+.food-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 44px 12px;
+  border-radius: 15px;
+  background: #fff;
+  color: #547396;
+}
+.food-empty a {
+  color: #245cb9;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.food-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
-.diet-page > .page-tabs {
-  width: fit-content;
-  min-width: min(100%, 320px);
-}
-
-.diet-filters {
+.food-range-form {
   display: grid;
   gap: var(--space-3);
-  border-radius: var(--radius-3);
-  border: 1px solid var(--gray-5);
-  background-color: var(--color-panel-solid);
-  padding: var(--space-4) var(--space-5);
 }
 
-@media (min-width: 640px) {
-  .diet-filters {
-    grid-template-columns: 176px 176px;
+.food-select-all {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--gray-11);
+  font-size: var(--font-size-2);
+}
+
+.food-meal[data-selected="true"] .food-meal-body {
+  border-color: #83a8e6;
+  background: #f8fbff;
+}
+
+.food-meal-body:focus-visible,
+.food-days button:focus-visible {
+  outline: 2px solid var(--blue, #265dbb);
+  outline-offset: 2px;
+}
+
+.diet-page > .pagination-controls {
+  justify-self: end;
+}
+
+@media (max-width: 850px) {
+  .food-week {
+    padding: 12px;
+  }
+  .food-days {
+    gap: 4px;
+  }
+  .food-days button {
+    min-height: 69px;
+  }
+  .food-meal {
+    grid-template-columns: 31px 53px minmax(0, 1fr) auto;
+    gap: 7px;
+    padding: 8px 3px;
+  }
+  .food-meal-mark {
+    width: 31px;
+    height: 31px;
+  }
+  .food-meal::before {
+    left: 18px;
+  }
+  .food-dishes {
+    gap: 6px;
+  }
+  .food-dishes b {
+    font-size: 14px;
+    padding: 3px 7px;
+  }
+}
+@media (max-width: 600px) {
+  .food-heading > div {
+    display: grid;
+    gap: 3px;
+  }
+  .food-heading h2 {
+    font-size: 19px;
+  }
+  .food-tools button,
+  .food-heading button {
+    font-size: 13px;
+    padding: 6px;
+  }
+  .food-tools button svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .food-journal {
+    animation: diet-display 170ms ease-out;
+  }
+
+  @keyframes diet-display {
+    from {
+      opacity: 0.55;
+      transform: translateY(3px);
+    }
   }
 }
 
-.table-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  border-bottom: 1px solid var(--gray-5);
-  padding-inline: var(--space-4);
-  padding-block: var(--space-3);
-  font-size: var(--font-size-2, 0.875rem);
-  line-height: 1.25rem;
-  color: var(--gray-11);
-}
-
-.diet-table {
-  width: 100%;
-  min-width: 700px;
-  font-size: var(--font-size-2, 0.875rem);
-  line-height: 1.25rem;
-}
-
-.diet-selection-cell {
-  width: 2.5rem;
-  padding: var(--space-3);
-}
-
-.diet-foods-cell {
-  width: 12rem;
-  white-space: nowrap;
-  padding: var(--space-3);
-  color: #4d4d4d;
-  font-weight: 500;
-}
-
-.diet-date-cell {
-  width: 8rem;
-  white-space: nowrap;
-  padding: var(--space-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.diet-time-cell {
-  width: 6rem;
-  white-space: nowrap;
-  padding: var(--space-3);
-  font-variant-numeric: tabular-nums;
-  color: #767676;
-}
-
-.diet-note-cell {
-  width: 12rem;
-  overflow-wrap: break-word;
-  padding: var(--space-3);
-}
-
-.table-empty {
-  padding: var(--space-6);
-  text-align: center;
-  color: var(--gray-11);
+@media (prefers-reduced-motion: reduce) {
+  .diet-page * {
+    transition: none;
+  }
 }

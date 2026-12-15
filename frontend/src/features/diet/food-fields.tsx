@@ -1,7 +1,8 @@
+import { Button, IconButton } from "@radix-ui/themes";
 import "./food-fields.css";
 import { Plus, Trash2 } from "lucide-react";
 import type { Meal } from "@/api/client";
-import { Button } from "@/components/ui/button";
+
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/form-fields";
 
@@ -37,21 +38,21 @@ export function FoodFields({
                 onChange={(event) => update(index, { quantity: event.target.value })}
               />
             </Field>
-            <Button
+            <IconButton
               type="button"
               variant="ghost"
-              size="icon"
+              size="2"
               aria-label={`移除食物 ${index + 1}`}
               onClick={() => onChange(foods.filter((_, i) => i !== index))}
             >
               <Trash2 size={15} />
-            </Button>
+            </IconButton>
           </div>
         </div>
       ))}
       <Button
         type="button"
-        variant="outline"
+        variant="surface"
         onClick={() => onChange([...foods, { food_name: "", quantity: "" }])}
       >
         <Plus size={15} />
