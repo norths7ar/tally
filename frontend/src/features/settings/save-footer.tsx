@@ -1,40 +1,11 @@
 import { Button, Callout, Flex, Text } from "@radix-ui/themes";
+import { useSettingsEdit } from "./settings-edits";
 import { useState, type ReactNode } from "react";
 import { ApiError } from "@/api/client";
 
-export function Field({
-  label,
-  children,
-  error,
-  hint,
-}: {
-  label: string;
-  children: ReactNode;
-  error?: string;
-  hint?: string;
-}) {
-  return (
-    <label className="settings-field">
-      <Text size="2" weight="medium">
-        {label}
-      </Text>
-      {children}
-      {hint && (
-        <Text size="1" color="gray">
-          {hint}
-        </Text>
-      )}
-      {error && (
-        <Text size="1" color="red" role="alert">
-          {error}
-        </Text>
-      )}
-    </label>
-  );
-}
-
 export function SaveFooter({
   pending,
+  busy = pending,
   dirty,
   error,
   saved,
@@ -42,6 +13,7 @@ export function SaveFooter({
   extraActions,
 }: {
   pending: boolean;
+  busy?: boolean;
   dirty: boolean;
   error: Error | null;
   saved: boolean;
@@ -50,9 +22,10 @@ export function SaveFooter({
 }) {
   const [reloading, setReloading] = useState(false);
   const [reloadError, setReloadError] = useState("");
+  useSettingsEdit(dirty, busy || reloading);
   const conflict = error instanceof ApiError && error.status === 409;
   return (
-    <div className="settings-save">
+    <div className="settings-save" data-unsaved={dirty || undefined}>
       {error && (
         <Callout.Root color="red" role="alert">
           <Callout.Text>
@@ -63,7 +36,7 @@ export function SaveFooter({
         </Callout.Root>
       )}
       <Flex align="center" gap="3" wrap="wrap">
-        <Button type="submit" loading={pending} disabled={!dirty || reloading}>
+        <Button type="submit" loading={pending} disabled={!dirty || busy || reloading}>
           保存设置
         </Button>
         {extraActions}

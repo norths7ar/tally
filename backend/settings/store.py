@@ -1,9 +1,6 @@
 """Independent SQLite settings store with atomic updates and encrypted credentials."""
 
-import hashlib
-import hmac
 import json
-import secrets
 from collections.abc import Callable, Mapping
 from contextlib import closing
 from dataclasses import dataclass, field
@@ -23,7 +20,6 @@ from backend.settings.models import (
     DEFAULT_SETTINGS,
     MODEL_TASKS,
     PROMPT_PLACEHOLDERS,
-    AccessSettings,
     ModelPreset,
     ModelSettingsUpdate,
     PromptValues,
@@ -68,7 +64,6 @@ def initialize_settings(initial: StoredSettings | None = None) -> None:
         # Never silently replace a lost key or overwrite existing configuration.
         _cipher()
         _, settings = read_settings()
-        decrypt_secret(settings.signing_key_encrypted)
         for key in settings.encrypted_keys.values():
             decrypt_secret(key)
         if initial is not None:
@@ -76,15 +71,13 @@ def initialize_settings(initial: StoredSettings | None = None) -> None:
         return
     key_path = directory / ".key"
     if key_path.exists() or database_path().exists():
-        raise RuntimeError("已有实例的设置库缺失，请恢复 settings.db，不会重置访问控制")
+        raise RuntimeError("已有实例的设置库缺失，请恢复 settings.db")
     try:
         with key_path.open("xb") as key_file:
             key_file.write(Fernet.generate_key())
     except FileExistsError:
         _cipher()
     settings = (initial or default_settings()).model_copy(deep=True)
-    if not settings.signing_key_encrypted:
-        settings.signing_key_encrypted = encrypt_secret(secrets.token_urlsafe(48))
     with closing(connect(path)) as connection, connection:
         connection.execute(
             "CREATE TABLE IF NOT EXISTS settings "
@@ -141,31 +134,7 @@ def public_settings(
         model=settings.model,
         records=settings.records,
         prompts=public_prompts(settings),
-        access=AccessSettings(
-            enabled=settings.access.enabled,
-            password_configured=bool(settings.access.password_hash),
-            cookie_secure=settings.access.cookie_secure,
-            session_seconds=settings.access.session_seconds,
-        ),
-        data_directory=str(data_directory()),
-        database_path=str(database_path()),
     )
-
-
-def hash_password(value: str) -> str:
-    if not value:
-        return ""
-    salt = secrets.token_bytes(16)
-    digest = hashlib.scrypt(value.encode(), salt=salt, n=16384, r=8, p=1)
-    return f"{salt.hex()}:{digest.hex()}"
-
-
-def verify_password(value: str, stored: str) -> bool:
-    if not stored:
-        return False
-    salt, expected = stored.split(":", 1)
-    digest = hashlib.scrypt(value.encode(), salt=bytes.fromhex(salt), n=16384, r=8, p=1)
-    return hmac.compare_digest(digest.hex(), expected)
 
 
 def load_config() -> dict:
@@ -223,7 +192,6 @@ def resolve_preset(settings: StoredSettings, preset: ModelPreset) -> TaskModel:
             protocol="openai_responses",
             base_url=connection.base_url,
             model=preset.model,
-            temperature=preset.temperature,
             max_tokens=preset.max_tokens,
             timeout=preset.timeout,
             thinking=preset.thinking,

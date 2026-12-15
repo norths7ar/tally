@@ -41,8 +41,7 @@ class LLMConfig:
     protocol: Literal["openai_responses"]
     base_url: str
     model: str
-    temperature: float | None
-    max_tokens: int
+    max_tokens: int | None
     timeout: float
     thinking: ReasoningEffort
 
@@ -84,12 +83,11 @@ class OpenAIResponses:
     def payload(self, messages: list[dict[str, str]]) -> dict[str, object]:
         payload: dict[str, object] = {
             "model": self._config.model,
-            "max_output_tokens": self._config.max_tokens,
             "input": messages,
             "store": False,
         }
-        if self._config.temperature is not None:
-            payload["temperature"] = self._config.temperature
+        if self._config.max_tokens is not None:
+            payload["max_output_tokens"] = self._config.max_tokens
         if self._config.thinking != "default":
             payload["reasoning"] = {"effort": self._config.thinking}
         return payload

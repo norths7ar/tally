@@ -1,29 +1,38 @@
+import { keys } from "@/api/query-keys";
 import { Button, Callout, Heading, Text } from "@radix-ui/themes";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Database,
-  GitBranch,
-  Layers3,
-  Plug,
-  Settings2,
-  ShieldCheck,
-  SlidersHorizontal,
-} from "lucide-react";
-import { useState } from "react";
+import { UnsavedChanges } from "@/components/unsaved-changes";
+import { SettingsEdits } from "./settings-edits";
+import { useCallback, useState } from "react";
 import { settingsApi } from "@/api/client";
-import { settingsQueryKey } from "./use-section-revision";
 import { ModelAssignmentSection } from "./model-assignment-section";
 import { ModelConnectionsSection } from "./model-connections-section";
-import { ModelPresetsSection } from "./model-presets-section";
-import { RecordsSection } from "./records-section";
-import { AccessSection } from "./access-section";
 import { PromptsSection } from "./prompts-section";
+import { RecordConfidenceSection, RecordsSection } from "./records-section";
+
 import "./settings-page.css";
 
+const sections = [
+  ["models", "模型"],
+  ["records", "记录选项"],
+  ["prompts", "提示词"],
+] as const;
+
 export function SettingsPage() {
-  const [section, setSection] = useState("assignments");
+  const [edits, setEdits] = useState<Record<string, "busy" | "dirty">>({});
+  const report = useCallback(
+    (id: string, state?: "busy" | "dirty") =>
+      setEdits((prev) => {
+        const next = { ...prev };
+        if (state) next[id] = state;
+        else delete next[id];
+        return next;
+      }),
+    [],
+  );
+  const [section, setSection] = useState<(typeof sections)[number][0]>("models");
   const settings = useQuery({
-    queryKey: settingsQueryKey,
+    queryKey: keys.settings,
     queryFn: settingsApi.get,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
@@ -51,80 +60,48 @@ export function SettingsPage() {
         </Callout.Root>
       )}
       {settings.data && (
-        <div className="settings-workspace">
+        <>
           <nav className="settings-navigation" aria-label="设置分组">
-            {[
-              {
-                label: "模型",
-                items: [
-                  { id: "assignments", label: "任务分配", icon: GitBranch },
-                  { id: "presets", label: "模型配置", icon: SlidersHorizontal },
-                  { id: "connections", label: "模型连接", icon: Plug },
-                ],
-              },
-              {
-                label: "其他设置",
-                items: [
-                  { id: "records", label: "记录选项", icon: Layers3 },
-                  { id: "prompts", label: "提示词", icon: Settings2 },
-                  { id: "access", label: "访问控制", icon: ShieldCheck },
-                  { id: "data", label: "本地数据", icon: Database },
-                ],
-              },
-            ].map(({ label, items }) => (
-              <div key={label} role="group" aria-label={label} className="settings-nav-group">
-                {items.map(({ id, label, icon: Icon }) => (
-                  <button
-                    type="button"
-                    key={id}
-                    aria-pressed={section === id}
-                    aria-controls={`settings-panel-${id}`}
-                    onClick={() => setSection(id)}
-                  >
-                    <Icon size={18} />
-                    {label}
-                  </button>
-                ))}
-              </div>
+            {sections.map(([id, label]) => (
+              <button
+                type="button"
+                key={id}
+                aria-current={section === id ? "page" : undefined}
+                aria-controls={`settings-panel-${id}`}
+                onClick={() => setSection(id)}
+              >
+                {label}
+              </button>
             ))}
           </nav>
-          <div className="settings-content">
-            <div id="settings-panel-assignments" hidden={section !== "assignments"}>
-              <ModelAssignmentSection settings={settings.data} />
+          <UnsavedChanges
+            dirty={Object.keys(edits).length > 0}
+            busy={Object.values(edits).includes("busy")}
+          />
+          <SettingsEdits.Provider value={report}>
+            <div className="settings-content">
+              <div
+                id="settings-panel-models"
+                hidden={section !== "models"}
+                className="settings-panel"
+              >
+                <ModelAssignmentSection settings={settings.data} />
+                <ModelConnectionsSection settings={settings.data} />
+              </div>
+              <div
+                id="settings-panel-records"
+                hidden={section !== "records"}
+                className="settings-panel"
+              >
+                <RecordsSection settings={settings.data} />
+                <RecordConfidenceSection settings={settings.data} />
+              </div>
+              <div id="settings-panel-prompts" hidden={section !== "prompts"}>
+                <PromptsSection settings={settings.data} />
+              </div>
             </div>
-            <div id="settings-panel-presets" hidden={section !== "presets"}>
-              <ModelPresetsSection settings={settings.data} />
-            </div>
-            <div id="settings-panel-connections" hidden={section !== "connections"}>
-              <ModelConnectionsSection settings={settings.data} />
-            </div>
-            <div id="settings-panel-records" hidden={section !== "records"}>
-              <RecordsSection settings={settings.data} />
-            </div>
-            <div id="settings-panel-access" hidden={section !== "access"}>
-              <AccessSection settings={settings.data} />
-            </div>
-            <div id="settings-panel-prompts" hidden={section !== "prompts"}>
-              <PromptsSection settings={settings.data} />
-            </div>
-            <div id="settings-panel-data" hidden={section !== "data"}>
-              <section className="settings-section" aria-labelledby="settings-data-title">
-                <Heading as="h2" id="settings-data-title" size="4">
-                  本地数据
-                </Heading>
-                <dl className="settings-paths">
-                  <dt>数据目录</dt>
-                  <dd>{settings.data.data_directory}</dd>
-                  <dt>账目数据库</dt>
-                  <dd>{settings.data.database_path}</dd>
-                </dl>
-                <Text size="2" color="gray">
-                  恢复备份时需同时保留业务库、设置库与加密主密钥（整个 data 目录）。
-                </Text>
-              </section>
-            </div>
-          </div>
-        </div>
+          </SettingsEdits.Provider>
+        </>
       )}
     </div>
   );

@@ -26,5 +26,3 @@ export function useSectionRevision(
     },
   };
 }
-
-export const settingsQueryKey = ["settings"];

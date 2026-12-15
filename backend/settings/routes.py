@@ -1,19 +1,10 @@
 """Editable application settings, independent from historical business records."""
 
-import secrets
-
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Response
 
-from backend.auth import (
-    SESSION_COOKIE,
-    create_session_token,
-    get_auth_config,
-    require_api_auth,
-)
 from backend.llm import LLMClient, LLMError, auth_headers
 from backend.settings.models import (
-    AccessSettingsUpdate,
     ModelCatalog,
     ModelDiscovery,
     ModelSettingsUpdate,
@@ -29,19 +20,13 @@ from backend.settings.store import (
     apply_model_settings,
     connection_secret,
     decrypt_secret,
-    encrypt_secret,
-    hash_password,
     public_settings,
     read_settings,
     resolve_preset,
     update_settings,
 )
 
-router = APIRouter(
-    prefix="/api/settings",
-    tags=["settings"],
-    dependencies=[Depends(require_api_auth)],
-)
+router = APIRouter(prefix="/api/settings", tags=["settings"])
 
 
 def save(revision: str, change) -> SettingsResponse:
@@ -112,53 +97,6 @@ def update_records(body: RecordSettingsUpdate) -> SettingsResponse:
         settings.records = body.records
 
     return save(body.revision, change)
-
-
-@router.put("/access", response_model=SettingsResponse)
-def update_access(
-    body: AccessSettingsUpdate, request: Request, response: Response
-) -> SettingsResponse:
-    # A Secure cookie over plain HTTP can lock the user out of this local app.
-    if body.enabled and body.cookie_secure and request.url.scheme != "https":
-        raise HTTPException(422, "当前通过 HTTP 访问，不能启用仅 HTTPS 登录 Cookie")
-
-    def change(settings: StoredSettings) -> None:
-        access = settings.access
-        password = access.password_hash
-        if body.password is not None:
-            password = hash_password(body.password)
-        if body.enabled and not password:
-            raise ValueError("启用访问密码前请设置密码")
-        invalidate = (
-            body.reset_sessions
-            or body.password is not None
-            or access.enabled != body.enabled
-            or access.session_seconds != body.session_seconds
-            or access.cookie_secure != body.cookie_secure
-        )
-        access.enabled = body.enabled
-        access.password_hash = password
-        access.cookie_secure = body.cookie_secure
-        access.session_seconds = body.session_seconds
-        if invalidate:
-            settings.signing_key_encrypted = encrypt_secret(secrets.token_urlsafe(48))
-
-    result = save(body.revision, change)
-    config = get_auth_config()
-    if config.enabled:
-        # Keep the authorizing browser signed in; invalidate other sessions.
-        response.set_cookie(
-            SESSION_COOKIE,
-            create_session_token(config),
-            max_age=config.session_seconds,
-            httponly=True,
-            secure=config.cookie_secure,
-            samesite="strict",
-            path="/",
-        )
-    else:
-        response.delete_cookie(SESSION_COOKIE, path="/")
-    return result
 
 
 @router.put("/prompts", response_model=SettingsResponse)

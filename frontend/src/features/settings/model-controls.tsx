@@ -1,3 +1,4 @@
+import { createEditorDismiss } from "@/components/editor-dismiss";
 import { AlertDialog, Button, Callout, Dialog, Flex, Text } from "@radix-ui/themes";
 import type { ReactNode } from "react";
 
@@ -5,23 +6,32 @@ export function ModelDialog({
   title,
   description,
   children,
+  dirty,
   busy,
   onClose,
 }: {
   title: string;
   description: string;
   children: ReactNode;
+  dirty: boolean;
   busy: boolean;
   onClose: () => void;
 }) {
+  const dismiss = createEditorDismiss(dirty, busy, onClose);
   return (
     <Dialog.Root
       open
       onOpenChange={(open) => {
-        if (!open && !busy) onClose();
+        if (!open) dismiss();
       }}
     >
-      <Dialog.Content maxWidth="640px" className="settings-model-dialog">
+      <Dialog.Content
+        maxWidth="510px"
+        className="settings-model-dialog"
+        onPointerDownOutside={(event) => {
+          if (dirty || busy) event.preventDefault();
+        }}
+      >
         <Dialog.Title>{title}</Dialog.Title>
         <Dialog.Description size="2" color="gray">
           {description}
@@ -38,6 +48,7 @@ export function ModelEntry({
   blocked,
   pending,
   children,
+  actions,
   onEdit,
   onDelete,
 }: {
@@ -46,6 +57,7 @@ export function ModelEntry({
   blocked?: string;
   pending: boolean;
   children?: ReactNode;
+  actions?: ReactNode;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -65,11 +77,12 @@ export function ModelEntry({
           </Text>
         )}
       </Flex>
-      <Flex gap="2" align="center">
+      <Flex gap="4" align="center">
+        {actions}
         <Button
           type="button"
           size="2"
-          variant="soft"
+          variant="ghost"
           onClick={onEdit}
           disabled={pending}
           aria-label={`编辑 ${name}`}

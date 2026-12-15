@@ -137,12 +137,10 @@ class ModelCatalog(SettingsModel):
 
 class ModelPreset(SettingsModel):
     id: NonBlank
-    name: NonBlank
     connection_id: NonBlank
     model: NonBlank
     thinking: ReasoningEffort
-    temperature: float | None = Field(ge=0, le=2)
-    max_tokens: int = Field(gt=0)
+    max_tokens: int | None = Field(gt=0)
     timeout: float = Field(gt=0)
 
 
@@ -169,8 +167,6 @@ class ModelSettings(SettingsModel):
             raise ValueError("连接和模型配置的 ID 不能重复")
         if len({c.name.casefold() for c in self.connections}) != len(self.connections):
             raise ValueError("连接名称已被使用")
-        if len({p.name.casefold() for p in self.presets}) != len(self.presets):
-            raise ValueError("模型配置名称已被使用")
         if any(p.connection_id not in connections for p in self.presets):
             raise ValueError("模型配置引用了不存在的连接")
         if self.default_preset_id not in presets or not presets.issuperset(
@@ -182,10 +178,7 @@ class ModelSettings(SettingsModel):
         return self
 
     def preset_id(self, task: str) -> str:
-        fallback = self.default_preset_id
-        if task == "job_followup":
-            fallback = self.assignments.get("job_matcher", fallback)
-        return self.assignments.get(task, fallback)
+        return self.assignments.get(task, self.default_preset_id)
 
 
 class RecordSettings(SettingsModel):
@@ -214,21 +207,11 @@ class RecordSettings(SettingsModel):
         return values
 
 
-class AccessSettings(SettingsModel):
-    enabled: bool
-    password_configured: bool
-    cookie_secure: bool
-    session_seconds: int = Field(gt=0)
-
-
 class SettingsResponse(SettingsModel):
     revision: str
     model: ModelSettings
     records: RecordSettings
     prompts: PromptValues
-    access: AccessSettings
-    data_directory: str
-    database_path: str
 
 
 class ModelSettingsUpdate(SettingsModel):
@@ -242,29 +225,11 @@ class RecordSettingsUpdate(SettingsModel):
     records: RecordSettings
 
 
-class AccessSettingsUpdate(SettingsModel):
-    revision: str
-    enabled: bool
-    password: str | None = None
-    cookie_secure: bool
-    session_seconds: int = Field(gt=0)
-    reset_sessions: bool = False
-
-
-class StoredAccess(SettingsModel):
-    enabled: bool = False
-    password_hash: str = ""
-    cookie_secure: bool = False
-    session_seconds: int = Field(default=2592000, gt=0)
-
-
 class StoredSettings(SettingsModel):
     model: ModelSettings
     records: RecordSettings
     prompts: PromptSettings
-    access: StoredAccess = Field(default_factory=StoredAccess)
     encrypted_keys: dict[str, str] = Field(default_factory=dict, repr=False)
-    signing_key_encrypted: str = ""
 
 
 DEFAULT_SETTINGS = {
@@ -280,22 +245,18 @@ DEFAULT_SETTINGS = {
         "presets": [
             {
                 "id": "daily",
-                "name": "日常记录",
                 "connection_id": "primary",
                 "model": "deepseek-flash",
                 "thinking": "none",
-                "temperature": 0.3,
-                "max_tokens": 8000,
+                "max_tokens": None,
                 "timeout": 60,
             },
             {
                 "id": "analysis",
-                "name": "深度分析",
                 "connection_id": "primary",
                 "model": "deepseek-flash",
                 "thinking": "high",
-                "temperature": None,
-                "max_tokens": 8000,
+                "max_tokens": None,
                 "timeout": 120,
             },
         ],

@@ -1,16 +1,21 @@
+import { useSettingsEdit } from "./settings-edits";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Badge, Button, Checkbox, Flex, Heading, Text, TextField } from "@radix-ui/themes";
+import { Dialog, Badge, Button, Checkbox, Flex, Heading, Text, TextField } from "@radix-ui/themes";
 import { useMutation } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { settingsApi, type Settings } from "@/api/client";
-import { Field, SaveFooter } from "./fields";
+import { Field } from "@/components/form-fields";
+import { SaveFooter } from "./save-footer";
 import { ModelDialog, ModelEntry, ModelError } from "./model-controls";
+import { ModelEditor } from "./model-editor";
 import {
   createModelId,
+  modelParameters,
   type ModelConnection,
+  type ModelPreset,
   useModelDelete,
   useModelSave,
 } from "./model-settings";
@@ -45,52 +50,111 @@ type ConnectionValues = z.infer<typeof connectionSchema>;
 
 export function ModelConnectionsSection({ settings }: { settings: Settings }) {
   const [editor, setEditor] = useState<{ id: string; item?: ModelConnection }>();
+  const [modelEditor, setModelEditor] = useState<{
+    id: string;
+    connectionId: string;
+    item?: ModelPreset;
+  }>();
   const remove = useModelDelete(settings);
+  useSettingsEdit(false, remove.isPending);
   const { model } = settings;
 
   return (
-    <section className="settings-section" aria-labelledby="settings-connections-title">
+    <section className="model-section" aria-labelledby="settings-connections-title">
       <Flex align="center" justify="between" gap="3" wrap="wrap">
         <Heading as="h2" id="settings-connections-title" size="4">
-          模型连接
+          连接与模型
         </Heading>
         <Button size="2" onClick={() => setEditor({ id: createModelId() })}>
           <Plus size={16} /> 添加连接
         </Button>
       </Flex>
-      <Text size="2" color="gray">
-        添加兼容 OpenAI Responses 的服务地址，支持直连和本地网关。
-      </Text>
       <ModelError error={remove.error} />
-      <ul className="model-settings-list">
+      <div className="model-connection-list">
         {model.connections.map((item) => {
           const referenced = model.presets.filter((preset) => preset.connection_id === item.id);
           return (
-            <ModelEntry
-              key={item.id}
-              name={item.name}
-              detail={item.base_url}
-              blocked={referenced.length ? `被 ${referenced.length} 个模型配置使用` : undefined}
-              pending={remove.isPending}
-              onEdit={() => setEditor({ id: item.id, item })}
-              onDelete={() =>
-                remove.mutate({
-                  ...model,
-                  connections: model.connections.filter((connection) => connection.id !== item.id),
-                })
-              }
-            >
-              <Badge color="gray">{item.api_key_configured ? "已保存密钥" : "无密钥"}</Badge>
-            </ModelEntry>
+            <div key={item.id} className="settings-section model-connection">
+              <ul className="model-settings-list model-connection-header">
+                <ModelEntry
+                  name={item.name}
+                  detail={item.base_url}
+                  blocked={referenced.length ? `被 ${referenced.length} 个模型配置使用` : undefined}
+                  pending={remove.isPending}
+                  actions={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="2"
+                      disabled={remove.isPending}
+                      onClick={() => setModelEditor({ id: createModelId(), connectionId: item.id })}
+                      aria-label={`为 ${item.name} 添加模型`}
+                    >
+                      <Plus size={15} /> 模型
+                    </Button>
+                  }
+                  onEdit={() => setEditor({ id: item.id, item })}
+                  onDelete={() =>
+                    remove.mutate({
+                      ...model,
+                      connections: model.connections.filter(
+                        (connection) => connection.id !== item.id,
+                      ),
+                    })
+                  }
+                >
+                  <Badge color="gray">{item.api_key_configured ? "已保存密钥" : "无密钥"}</Badge>
+                </ModelEntry>
+              </ul>
+              {referenced.length > 0 && (
+                <ul
+                  className="model-settings-list model-connection-models"
+                  aria-label={`${item.name} 的模型`}
+                >
+                  {referenced.map((preset) => {
+                    const isDefault = model.default_preset_id === preset.id;
+                    const isAssigned = Object.values(model.assignments).includes(preset.id);
+                    return (
+                      <ModelEntry
+                        key={preset.id}
+                        name={preset.model}
+                        detail={modelParameters(preset)}
+                        blocked={
+                          isDefault ? "全局默认模型" : isAssigned ? "有任务使用此模型" : undefined
+                        }
+                        pending={remove.isPending}
+                        onEdit={() =>
+                          setModelEditor({ id: preset.id, connectionId: item.id, item: preset })
+                        }
+                        onDelete={() =>
+                          remove.mutate({
+                            ...model,
+                            presets: model.presets.filter((item) => item.id !== preset.id),
+                          })
+                        }
+                      />
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           );
         })}
-      </ul>
+      </div>
       {editor && (
         <ConnectionEditor
           key={editor.id}
           {...editor}
           settings={settings}
           close={() => setEditor(undefined)}
+        />
+      )}
+      {modelEditor && (
+        <ModelEditor
+          key={modelEditor.id}
+          {...modelEditor}
+          settings={settings}
+          close={() => setModelEditor(undefined)}
         />
       )}
     </section>
@@ -164,6 +228,7 @@ function ConnectionEditor({
       title={item ? "编辑模型连接" : "添加模型连接"}
       description="填写服务地址和认证方式。测试连接会尝试读取模型列表。"
       busy={busy}
+      dirty={isDirty}
       onClose={close}
     >
       <form
@@ -171,16 +236,21 @@ function ConnectionEditor({
         onChange={() => discover.reset()}
       >
         <fieldset disabled={busy} className="settings-fields">
-          <Field label="连接名称" error={errors.name?.message}>
+          <Field className="settings-field" label="连接名称" error={errors.name?.message}>
             <TextField.Root {...form.register("name")} placeholder="例如：DeepSeek 或 Ferry" />
           </Field>
-          <Field label="服务地址" error={errors.base_url?.message}>
+          <Field className="settings-field" label="服务地址" error={errors.base_url?.message}>
             <TextField.Root
               {...form.register("base_url")}
               placeholder="https://api.example.com/v1"
             />
           </Field>
-          <Field label="API Key" error={errors.api_key?.message} hint="本机回环地址可不使用密钥。">
+          <Field
+            className="settings-field"
+            label="API Key"
+            error={errors.api_key?.message}
+            hint="本机回环地址可不使用密钥。"
+          >
             <TextField.Root
               {...form.register("api_key")}
               type="password"
@@ -217,7 +287,8 @@ function ConnectionEditor({
         <SaveFooter
           {...save}
           pending={save.pending}
-          dirty={isDirty && !discover.isPending}
+          dirty={isDirty}
+          busy={busy}
           onReload={save.reload}
           extraActions={
             <>
@@ -230,9 +301,11 @@ function ConnectionEditor({
               >
                 测试连接
               </Button>
-              <Button type="button" variant="ghost" color="gray" disabled={busy} onClick={close}>
-                取消
-              </Button>
+              <Dialog.Close>
+                <Button type="button" variant="ghost" color="gray" disabled={busy}>
+                  取消
+                </Button>
+              </Dialog.Close>
             </>
           }
         />

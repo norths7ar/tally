@@ -1,10 +1,11 @@
+import { keys } from "@/api/query-keys";
 import { Badge, Button, Flex, Heading, Text, TextArea } from "@radix-ui/themes";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { settingsApi, type Settings } from "@/api/client";
-import { SaveFooter } from "./fields";
+import { SaveFooter } from "./save-footer";
 import { validatePrompt } from "./prompt-template";
-import { settingsQueryKey, useSectionRevision } from "./use-section-revision";
+import { useSectionRevision } from "./use-section-revision";
 
 const labels = {
   expense_classifier: "消费分类",
@@ -52,7 +53,7 @@ function PromptEditor({ name, settings }: { name: PromptName; settings: Settings
       setDraft(next.prompts[name].text);
       setSavedText(next.prompts[name].text);
       setValidationError(null);
-      queryClient.setQueryData(settingsQueryKey, next);
+      queryClient.setQueryData(keys.settings, next);
     },
   });
   return (
@@ -106,7 +107,7 @@ function PromptEditor({ name, settings }: { name: PromptName; settings: Settings
           setSavedText(next.prompts[name].text);
           setValidationError(null);
           mutation.reset();
-          queryClient.setQueryData(settingsQueryKey, next);
+          queryClient.setQueryData(keys.settings, next);
         }}
         extraActions={
           <Button
