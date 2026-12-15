@@ -5,7 +5,7 @@ export type TransactionUpdate = components["schemas"]["TransactionUpdate"];
 export type BatchRecord = components["schemas"]["BatchRecord"];
 export type CaptureItem = components["schemas"]["CaptureItem"];
 export type CapturePending = components["schemas"]["PendingCaptureResponse"];
-export type CaptureSuggestion = components["schemas"]["CaptureSuggestion"];
+
 export type Meal = components["schemas"]["MealResponse"];
 export type MealUpdate = components["schemas"]["MealUpdate"];
 export type MealBulkChanges = Partial<Pick<MealUpdate, "date" | "time" | "meal_type" | "notes">>;
@@ -59,6 +59,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  captureHistory: () =>
+    request<components["schemas"]["SubmissionSummary"][]>("/api/capture/submissions"),
   submitCapture: (text: string, defaultDate: string, key: string) =>
     request<{ id: number; duplicate: boolean }>("/api/capture/submissions", {
       method: "POST",
@@ -75,24 +77,6 @@ export const api = {
     request<{ id: number }>(`/api/capture/items/${id}/retry`, { method: "POST" }),
   discardCapture: (id: number) =>
     request<void>(`/api/capture/items/${id}/discard`, { method: "POST" }),
-  captureSuggestions: () => request<CaptureSuggestion[]>("/api/capture/suggestions"),
-  pinPhrase: (text: string) =>
-    request<CaptureSuggestion[]>("/api/capture/phrases", {
-      method: "PUT",
-      body: JSON.stringify({ text }),
-    }),
-  unpinPhrase: (text: string) =>
-    request<CaptureSuggestion[]>("/api/capture/phrases", {
-      method: "DELETE",
-      body: JSON.stringify({ text }),
-    }),
-  currentUser: () => request<{ authenticated: boolean }>("/api/auth/me"),
-  login: (password: string) =>
-    request<{ authenticated: boolean }>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ password }),
-    }),
-  logout: () => request<{ authenticated: boolean }>("/api/auth/logout", { method: "POST" }),
   transactions: () => request<Transaction[]>("/api/ledger/transactions"),
   pendingTransactions: () => request<Transaction[]>("/api/ledger/pending"),
   updateTransaction: (id: number, changes: TransactionUpdate) =>
@@ -192,7 +176,6 @@ type TestModelBody =
 type TestModelResult =
   paths["/api/settings/model/test"]["post"]["responses"][200]["content"]["application/json"];
 export type RecordSettingsUpdate = components["schemas"]["RecordSettingsUpdate"];
-export type AccessSettingsUpdate = components["schemas"]["AccessSettingsUpdate"];
 export type PromptSettingsUpdate = components["schemas"]["PromptSettingsUpdate"];
 
 export const settingsApi = {
@@ -219,11 +202,6 @@ export const settingsApi = {
     }),
   records: (body: RecordSettingsUpdate) =>
     request<Settings>("/api/settings/records", {
-      method: "PUT",
-      body: JSON.stringify(body),
-    }),
-  access: (body: AccessSettingsUpdate) =>
-    request<Settings>("/api/settings/access", {
       method: "PUT",
       body: JSON.stringify(body),
     }),

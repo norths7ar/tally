@@ -4,57 +4,6 @@
  */
 
 export interface paths {
-    "/api/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Login */
-        post: operations["login_api_auth_login_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Logout */
-        post: operations["logout_api_auth_logout_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Me */
-        get: operations["me_api_auth_me_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -133,23 +82,6 @@ export interface paths {
         get?: never;
         /** Update Records */
         put: operations["update_records_api_settings_records_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/settings/access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Update Access */
-        put: operations["update_access_api_settings_access_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -456,7 +388,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Submission History */
+        get: operations["submission_history_api_capture_submissions_get"];
         put?: never;
         /** Submit Capture */
         post: operations["submit_capture_api_capture_submissions_post"];
@@ -529,41 +462,6 @@ export interface paths {
         /** Discard Capture */
         post: operations["discard_capture_api_capture_items__item_id__discard_post"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/capture/suggestions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Capture Suggestions */
-        get: operations["capture_suggestions_api_capture_suggestions_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/capture/phrases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Pin Phrase */
-        put: operations["pin_phrase_api_capture_phrases_put"];
-        post?: never;
-        /** Unpin Phrase */
-        delete: operations["unpin_phrase_api_capture_phrases_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -832,35 +730,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AccessSettings */
-        AccessSettings: {
-            /** Enabled */
-            enabled: boolean;
-            /** Password Configured */
-            password_configured: boolean;
-            /** Cookie Secure */
-            cookie_secure: boolean;
-            /** Session Seconds */
-            session_seconds: number;
-        };
-        /** AccessSettingsUpdate */
-        AccessSettingsUpdate: {
-            /** Revision */
-            revision: string;
-            /** Enabled */
-            enabled: boolean;
-            /** Password */
-            password?: string | null;
-            /** Cookie Secure */
-            cookie_secure: boolean;
-            /** Session Seconds */
-            session_seconds: number;
-            /**
-             * Reset Sessions
-             * @default false
-             */
-            reset_sessions: boolean;
-        };
         /** Analysis */
         Analysis: {
             /** Id */
@@ -912,11 +781,6 @@ export interface components {
              * Format: uuid
              */
             request_id: string;
-        };
-        /** AuthenticationState */
-        AuthenticationState: {
-            /** Authenticated */
-            authenticated: boolean;
         };
         /** BatchRecord */
         BatchRecord: {
@@ -1150,15 +1014,6 @@ export interface components {
              */
             default_date: string;
         };
-        /** CaptureSuggestion */
-        CaptureSuggestion: {
-            /** Text */
-            text: string;
-            /** Pinned */
-            pinned: boolean;
-            /** Count */
-            count: number;
-        };
         /** ConfirmExpected */
         ConfirmExpected: {
             /** Description */
@@ -1176,6 +1031,10 @@ export interface components {
             subcategory?: string | null;
             /** Notes */
             notes?: string | null;
+            /** Coverage Start */
+            coverage_start?: string | null;
+            /** Coverage End */
+            coverage_end?: string | null;
         };
         /** Context */
         Context: {
@@ -1303,6 +1162,10 @@ export interface components {
             coverage_unit: ("months" | "days") | null;
             /** Coverage Interval */
             coverage_interval: number | null;
+            /** Coverage Start */
+            coverage_start: string | null;
+            /** Coverage End */
+            coverage_end: string | null;
             /** State */
             state: string;
         };
@@ -1340,6 +1203,10 @@ export interface components {
             coverage_unit?: ("months" | "days") | null;
             /** Coverage Interval */
             coverage_interval?: number | null;
+            /** Coverage Start */
+            coverage_start?: string | null;
+            /** Coverage End */
+            coverage_end?: string | null;
         };
         /** ExpenseAnalysisResponse */
         ExpenseAnalysisResponse: {
@@ -1652,11 +1519,6 @@ export interface components {
             /** Headhunter Agency */
             headhunter_agency?: string | null;
         };
-        /** LoginRequest */
-        LoginRequest: {
-            /** Password */
-            password: string;
-        };
         /** MealResponse */
         MealResponse: {
             /** Id */
@@ -1749,8 +1611,6 @@ export interface components {
         ModelPreset: {
             /** Id */
             id: string;
-            /** Name */
-            name: string;
             /** Connection Id */
             connection_id: string;
             /** Model */
@@ -1760,10 +1620,8 @@ export interface components {
              * @enum {string}
              */
             thinking: "default" | "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
-            /** Temperature */
-            temperature: number | null;
             /** Max Tokens */
-            max_tokens: number;
+            max_tokens: number | null;
             /** Timeout */
             timeout: number;
         };
@@ -1851,11 +1709,6 @@ export interface components {
             income: number;
             /** Expense */
             expense: number;
-        };
-        /** PhraseInput */
-        PhraseInput: {
-            /** Text */
-            text: string;
         };
         /** PlansResponse */
         PlansResponse: {
@@ -2011,11 +1864,18 @@ export interface components {
             model: components["schemas"]["ModelSettings"];
             records: components["schemas"]["RecordSettings"];
             prompts: components["schemas"]["PromptValues"];
-            access: components["schemas"]["AccessSettings"];
-            /** Data Directory */
-            data_directory: string;
-            /** Database Path */
-            database_path: string;
+        };
+        /** SubmissionSummary */
+        SubmissionSummary: {
+            /** Id */
+            id: number;
+            /**
+             * Default Date
+             * Format: date
+             */
+            default_date: string;
+            /** Original Text */
+            original_text: string;
         };
         /** SubscriptionCreate */
         SubscriptionCreate: {
@@ -2037,6 +1897,10 @@ export interface components {
             renewal_anchor_day?: number | null;
             /** Coverage Unit */
             coverage_unit?: ("months" | "days") | null;
+            /** Coverage Start */
+            coverage_start?: string | null;
+            /** Coverage End */
+            coverage_end?: string | null;
             /** Coverage Interval */
             coverage_interval?: number | null;
         };
@@ -2157,98 +2021,12 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    login_api_auth_login_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoginRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthenticationState"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    logout_api_auth_logout_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthenticationState"];
-                };
-            };
-        };
-    };
-    me_api_auth_me_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthenticationState"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     settings_api_settings_get: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -2261,15 +2039,6 @@ export interface operations {
                     "application/json": components["schemas"]["SettingsResponse"];
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
         };
     };
     update_model_api_settings_model_put: {
@@ -2277,9 +2046,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -2312,9 +2079,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -2347,9 +2112,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -2382,48 +2145,11 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RecordSettingsUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettingsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_access_api_settings_access_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AccessSettingsUpdate"];
             };
         };
         responses: {
@@ -2452,9 +2178,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -2487,9 +2211,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -2502,15 +2224,6 @@ export interface operations {
                     "application/json": components["schemas"]["MealResponse"][];
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
         };
     };
     bulk_update_meals_api_diet_meals_bulk_update_patch: {
@@ -2518,9 +2231,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -2553,9 +2264,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -2590,9 +2299,7 @@ export interface operations {
             path: {
                 meal_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -2621,9 +2328,7 @@ export interface operations {
             path: {
                 meal_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -2656,9 +2361,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -2671,15 +2374,6 @@ export interface operations {
                     "application/json": components["schemas"]["TransactionResponse"][];
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
         };
     };
     bulk_update_transactions_api_ledger_transactions_bulk_update_patch: {
@@ -2687,9 +2381,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -2724,9 +2416,7 @@ export interface operations {
             path: {
                 transaction_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -2759,9 +2449,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -2798,9 +2486,7 @@ export interface operations {
             path: {
                 transaction_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -2837,9 +2523,7 @@ export interface operations {
             path: {
                 transaction_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -2872,9 +2556,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -2887,15 +2569,6 @@ export interface operations {
                     "application/json": components["schemas"]["PlansResponse"];
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
         };
     };
     create_expected_api_ledger_plans_post: {
@@ -2905,9 +2578,7 @@ export interface operations {
                 "Idempotency-Key": string;
             };
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -2943,9 +2614,7 @@ export interface operations {
                 source: "subscription" | "plan";
                 record_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -2975,9 +2644,7 @@ export interface operations {
                 source: "subscription" | "plan";
                 record_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -3013,9 +2680,7 @@ export interface operations {
                 source: "subscription" | "plan";
                 record_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -3052,9 +2717,7 @@ export interface operations {
             };
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3085,9 +2748,7 @@ export interface operations {
             path: {
                 month: string;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -3120,9 +2781,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3135,13 +2794,24 @@ export interface operations {
                     "application/json": components["schemas"]["TransactionResponse"][];
                 };
             };
-            /** @description Validation Error */
-            422: {
+        };
+    };
+    submission_history_api_capture_submissions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["SubmissionSummary"][];
                 };
             };
         };
@@ -3153,9 +2823,7 @@ export interface operations {
                 "Idempotency-Key": string;
             };
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -3188,9 +2856,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3203,15 +2869,6 @@ export interface operations {
                     "application/json": components["schemas"]["PendingCaptureResponse"];
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
         };
     };
     confirm_capture_api_capture_items__item_id__confirm_post: {
@@ -3221,9 +2878,7 @@ export interface operations {
             path: {
                 item_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -3258,9 +2913,7 @@ export interface operations {
             path: {
                 item_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3291,9 +2944,7 @@ export interface operations {
             path: {
                 item_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3315,115 +2966,12 @@ export interface operations {
             };
         };
     };
-    capture_suggestions_api_capture_suggestions_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CaptureSuggestion"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    pin_phrase_api_capture_phrases_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PhraseInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CaptureSuggestion"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    unpin_phrase_api_capture_phrases_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PhraseInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CaptureSuggestion"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     home_summary_api_home_summary_get: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3434,15 +2982,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomeSummary"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3459,9 +2998,7 @@ export interface operations {
             };
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3490,9 +3027,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3505,15 +3040,6 @@ export interface operations {
                     "application/json": components["schemas"]["Profile"];
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
         };
     };
     save_profile_api_jobs_profile_put: {
@@ -3521,9 +3047,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -3558,9 +3082,7 @@ export interface operations {
             };
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -3593,9 +3115,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3608,15 +3128,6 @@ export interface operations {
                     "application/json": components["schemas"]["Intake"][];
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
         };
     };
     create_intake_api_jobs_intakes_post: {
@@ -3624,9 +3135,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -3661,9 +3170,7 @@ export interface operations {
             path: {
                 intake_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3694,9 +3201,7 @@ export interface operations {
             path: {
                 intake_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3725,9 +3230,7 @@ export interface operations {
             path: {
                 intake_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3758,9 +3261,7 @@ export interface operations {
             path: {
                 intake_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -3793,9 +3294,7 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -3830,9 +3329,7 @@ export interface operations {
             path: {
                 job_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3863,9 +3360,7 @@ export interface operations {
             path: {
                 job_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -3900,9 +3395,7 @@ export interface operations {
             path: {
                 job_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
@@ -3933,9 +3426,7 @@ export interface operations {
             path: {
                 job_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -3970,9 +3461,7 @@ export interface operations {
             path: {
                 job_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody: {
             content: {
@@ -4007,9 +3496,7 @@ export interface operations {
             path: {
                 job_id: number;
             };
-            cookie?: {
-                tally_session?: string | null;
-            };
+            cookie?: never;
         };
         requestBody?: never;
         responses: {
