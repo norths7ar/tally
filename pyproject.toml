@@ -6,6 +6,7 @@ dependencies = [
     "cryptography>=50.0.2",
     "fastapi==0.141.1",
     "httpx==0.28.1",
+    "local-service==0.3.0",
     "uvicorn==0.52.4",
 ]
 
@@ -30,3 +31,6 @@ dev = [
 
 [tool.uv]
 required-version = ">=0.13.14"
+
+[tool.uv.sources]
+local-service = { git = "https://github.com/norths7ar/local-service.git", tag = "v0.3.0" }

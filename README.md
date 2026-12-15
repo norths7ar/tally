@@ -29,7 +29,7 @@
 
 ## 本地运行
 
-在 Windows 上准备 uv 0.13.14 及以上、Node.js 24+ 和 pnpm。项目使用常规版 CPython 3.15.2，uv 会按锁文件安装后端依赖。在拾记项目根目录运行：
+在 Windows 上准备 Git、uv 0.13.14 及以上、Node.js 24+ 和 pnpm。项目使用常规版 CPython 3.15.2，uv 会按锁文件安装后端依赖。在拾记项目根目录运行：
 
 ```powershell
 uv sync --locked
@@ -42,7 +42,7 @@ uv run python -m service start
 
 用 `uv run python -m service <动作>` 管理后台服务：`start` 启动，`stop` 停止，`restart` 重启，`status` 查看状态。省略动作时默认查询状态。
 
-- `--data-path` 指定数据目录（默认 `data`），`--port` 指定端口（默认 `18080`）。管理同一实例时沿用启动参数。
+- `--data-dir`（也可用 `--data-path`）指定数据目录（默认 `data`），`--port` 指定端口（默认 `18080`）。管理同一实例时沿用启动参数。
 - `--json` 让启停和重启命令返回 JSON；`status` 始终返回 JSON。
 
 ## 模型配置

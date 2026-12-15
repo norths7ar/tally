@@ -1,1 +1,1 @@
-"""Independent lifecycle management for the local Tally service."""
+"""Project entry point for python -m service."""
