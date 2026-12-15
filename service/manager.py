@@ -1,8 +1,4 @@
-"""Windows service lifecycle with a JSON contract compatible with OpenFic's shape.
-
-State is private; callers use the service CLI rather than its files.
-This module deliberately does not import application configuration or the DB.
-"""
+"""管理 Windows 上的拾记后台服务。"""
 
 import argparse
 import ctypes

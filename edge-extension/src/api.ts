@@ -51,7 +51,7 @@ export async function request<T>(
     throw new Error(`无法连接 ${base} 或请求超时，请确认拾记服务正在运行。`);
   }
   if (response.status === 403)
-    throw new RequestError("拾记拒绝扩展写入，请确认后端已更新并通过 Service Desk 重启。", 403);
+    throw new RequestError("拾记拒绝扩展写入，请确认已更新并重启拾记服务。", 403);
   if (response.status === 404)
     throw new RequestError("拾记接口尚未就绪，请确认地址及后端版本。", 404);
   let data: unknown;

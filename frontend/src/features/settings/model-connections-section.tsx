@@ -237,7 +237,7 @@ function ConnectionEditor({
       >
         <fieldset disabled={busy} className="settings-fields">
           <Field className="settings-field" label="连接名称" error={errors.name?.message}>
-            <TextField.Root {...form.register("name")} placeholder="例如：DeepSeek 或 Ferry" />
+            <TextField.Root {...form.register("name")} placeholder="例如：DeepSeek 或本地网关" />
           </Field>
           <Field className="settings-field" label="服务地址" error={errors.base_url?.message}>
             <TextField.Root

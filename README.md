@@ -40,17 +40,20 @@ uv run python -m service start
 
 浏览器访问 <http://127.0.0.1:18080>，在「设置」中配置模型连接。拾记仅监听本机回环地址，不提供应用内登录。请只在可信设备上运行。模型、分类与提示词保存后生效，不中断已经发出的模型请求。
 
-服务管理程序支持 `start`、`stop`、`restart`、`status`。生命周期由本项目管理，外部管理软件只调用[服务接口](docs/service-management.md)，不直接控制进程或内部运行文件。没有登录自启或定时备份任务。更新依赖后同步环境，前端更新后重新构建，再按需重启。
+用 `uv run python -m service <动作>` 管理后台服务：`start` 启动，`stop` 停止，`restart` 重启，`status` 查看状态。省略动作时默认查询状态。
+
+- `--data-path` 指定数据目录（默认 `data`），`--port` 指定端口（默认 `18080`）。管理同一实例时沿用启动参数。
+- `--json` 让启停和重启命令返回 JSON；`status` 始终返回 JSON。
 
 ## 模型配置
 
-模型调用统一使用 OpenAI Responses API，可直连 DeepSeek、OpenAI 或使用 Ferry 等兼容网关。对话历史由本地保存并随请求发送。
+模型调用使用 OpenAI Responses API，可直连 DeepSeek、OpenAI 或使用兼容网关。对话历史由本地保存并随请求发送。
 
 1. **模型连接**：填写服务地址和密钥。本机回环地址可不填密钥。「测试连接」尝试读取模型列表。
 2. **模型配置**：选择连接，从自动加载的列表搜索或手填模型 ID，选择推理强度。高级参数可调整超时和输出上限，输出上限留空时使用服务商默认值。「测试生成」会向所选模型发送简短请求。
 3. **模型分配**：指定全局默认配置，也可以为单个任务单独选择。未单独指定的任务都使用全局默认模型，包括岗位追问。
 
-初始配置中，岗位匹配使用「深度分析」，全局默认使用「日常记录」。提示词在「设置 → 提示词」中独立管理，恢复默认后会跟随内置模板更新。
+初始配置中，全局默认关闭推理，岗位匹配使用高推理强度。提示词在「设置 → 提示词」中独立管理，恢复默认后会跟随内置模板更新。
 
 应用在本地运行，不依赖云端数据库。自然语言解析会将输入内容发送给配置的 LLM 服务，因此并非完全离线。岗位匹配和追问还会发送简历、内部补充说明、JD 及相关对话；内部说明与招聘方可见的简历分开用于判断，不应直接抄入打招呼话术。
 
@@ -66,8 +69,6 @@ uv run python -m service start
 
 前端使用 React、TypeScript、Radix Themes 和 Vite，图表使用 ECharts；后端使用 FastAPI，数据存储在本机 SQLite 数据库中。前端 API 类型由后端 OpenAPI 定义生成。
 
-开发时先停止占用端口的后台实例，再分别运行 `uv run uvicorn backend.app:app --host 127.0.0.1 --port 18080 --reload` 和 `pnpm --dir frontend dev`。隔离验证可用服务管理程序的 `--data-path` 和 `--port` 指定独立实例；直接运行后端时使用 `TALLY_DATA_DIR`，前端开发代理可通过 `VITE_API_PROXY` 指向隔离端口。这些是实例启动参数，不是页面中的数据位置设置。
+开发时先停止占用端口的后台实例，再分别运行 `uv run uvicorn backend.app:app --host 127.0.0.1 --port 18080 --reload` 和 `pnpm --dir frontend dev`。隔离验证时，用 `TALLY_DATA_DIR` 指定后端数据目录，用 `VITE_API_PROXY` 指定前端代理的后端地址。
 
 `pnpm --dir frontend generate:api` 离线生成 API 类型，不启动服务或初始化数据。Python 使用 Ruff（行宽 100），执行 `uv run ruff check .` 和 `uv run ruff format --check .`；前端使用 ESLint、Prettier 和 tsc，分别提供 `lint`、`format:check`、`type-check` 命令。`uv run python -m unittest discover -s tests -v` 检查数据库写入、关联一致性、备份与开销统计；`pnpm --dir frontend test` 检查净支出及累计走势计算。
-
-VS Code 直接打开仓库根目录，项目设置使用 `.venv` 解释器及仓库导入路径；保存行为、默认格式化器和 Pylance 诊断级别沿用用户配置。前端项目规则与工具版本由仓库配置及锁文件确定。
